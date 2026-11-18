@@ -1,9 +1,13 @@
 <script lang="ts">
+	import type { InputData } from '$lib/model/types';
+
 	import * as Card from '$lib/components/ui/card/index.js';
-	import Cog from '@lucide/svelte/icons/cog';
+	import Eye from '@lucide/svelte/icons/eye';
 	import { Handle, type NodeProps, Position } from '@xyflow/svelte';
 
 	let { data, selected }: NodeProps = $props();
+
+	const d = $derived(data as Partial<InputData>);
 </script>
 
 <div>
@@ -14,14 +18,14 @@
 	>
 		<Card.Content class="flex gap-3">
 			<div class="flex size-9 shrink-0 items-center justify-center bg-muted text-muted-foreground">
-				<Cog />
+				<Eye />
 			</div>
-			<div>
-				<Card.Description>Output</Card.Description>
-				<Card.Title>{data.name}</Card.Title>
-				<Card.Description>{data.type}</Card.Description>
+			<div class="min-w-0">
+				<Card.Description>Input</Card.Description>
+				<Card.Title class="truncate">{d.name ?? 'Unnamed'}</Card.Title>
+				<Card.Description class="truncate">{d.inputType ?? 'No input type'}</Card.Description>
 			</div>
 		</Card.Content>
 	</Card.Root>
-	<Handle class="rounded-none!" position={Position.Left} type="target" />
+	<Handle class="rounded-none!" position={Position.Right} type="source" />
 </div>

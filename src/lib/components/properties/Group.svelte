@@ -1,12 +1,21 @@
 <script lang="ts">
+	import type { GroupData } from '$lib/model/types';
+
 	import * as Field from '$lib/components/ui/field/index';
 	import { Input } from '$lib/components/ui/input/index';
 	import Component from '@lucide/svelte/icons/component';
-	import { type NodeProps, useSvelteFlow } from '@xyflow/svelte';
 
-	let { data, id }: NodeProps = $props();
+	let {
+		data,
+		id,
+		onpatch
+	}: {
+		data?: Record<string, unknown>;
+		id: string;
+		onpatch: (id: string, patch: Record<string, unknown>) => void;
+	} = $props();
 
-	let { updateNodeData } = useSvelteFlow();
+	const d = $derived((data ?? {}) as GroupData);
 </script>
 
 <div class="flex items-center gap-3">
@@ -25,11 +34,11 @@
 			<Input
 				id="name"
 				oninput={(evt) => {
-					updateNodeData(id, { ...data, name: evt.currentTarget.value });
+					onpatch(id, { name: evt.currentTarget.value });
 				}}
 				placeholder="e.g., Cortical_Excitatory_L23"
 				type="text"
-				value={data.name}
+				value={d.name}
 			/>
 			<Field.Description>A unique label to identify this neuron group.</Field.Description>
 		</Field.Field>

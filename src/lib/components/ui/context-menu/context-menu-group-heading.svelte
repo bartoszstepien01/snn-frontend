@@ -1,11 +1,12 @@
 <script lang="ts">
-	import { ContextMenu as ContextMenuPrimitive } from "bits-ui";
-	import { cn } from "#lib/utils.js";
+	import { ContextMenu as ContextMenuPrimitive } from 'bits-ui';
+
+	import { cn } from '#lib/utils.js';
 
 	let {
-		ref = $bindable(null),
 		class: className,
 		inset,
+		ref = $bindable(null),
 		...restProps
 	}: ContextMenuPrimitive.GroupHeadingProps & {
 		inset?: boolean;
@@ -13,9 +14,9 @@
 </script>
 
 <ContextMenuPrimitive.GroupHeading
-	bind:ref
-	data-slot="context-menu-group-heading"
+	class={cn('px-2 py-2 text-xs text-muted-foreground data-inset:pl-7', className)}
 	data-inset={inset}
-	class={cn("text-muted-foreground px-2 py-2 text-xs data-inset:pl-7", className)}
+	data-slot="context-menu-group-heading"
+	bind:ref
 	{...restProps}
 />

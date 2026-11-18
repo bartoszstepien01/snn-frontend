@@ -1,37 +1,49 @@
 <script lang="ts">
+	import ModelSettingsDialog from '$lib/components/dialogs/ModelSettingsDialog.svelte';
+	import NeuronTypesDialog from '$lib/components/dialogs/NeuronTypesDialog.svelte';
+	import YamlDialog from '$lib/components/dialogs/YamlDialog.svelte';
 	import * as DropdownMenu from '$lib/components/ui/dropdown-menu';
 	import * as Menubar from '$lib/components/ui/menubar/index';
 	import * as Resizable from '$lib/components/ui/resizable/index.js';
+	import { graph } from '$lib/graph/graph-store.svelte';
+	import { type ConfigIssue, deriveConfig, isGroupNode } from '$lib/model/config';
+	import { parseYamlConfig } from '$lib/model/import-yaml';
+	import { addNeuronType, neuronTypes } from '$lib/model/neuron-types.svelte';
+	import { defaultConnectionData } from '$lib/model/node-defaults';
+	import { configToYamlText } from '$lib/model/yaml-io';
+	import { saveConfig } from '$lib/simulation/api';
 	import BrainCircuit from '@lucide/svelte/icons/brain-circuit';
 	import Cog from '@lucide/svelte/icons/cog';
 	import Component from '@lucide/svelte/icons/component';
 	import Eye from '@lucide/svelte/icons/eye';
+	import '@xyflow/svelte/dist/style.css';
+	import FileDown from '@lucide/svelte/icons/file-down';
+	import FileUp from '@lucide/svelte/icons/file-up';
 	import MoonIcon from '@lucide/svelte/icons/moon';
+	import Play from '@lucide/svelte/icons/play';
 	import SunIcon from '@lucide/svelte/icons/sun';
 	import TrashIcon from '@lucide/svelte/icons/trash';
+	import UngroupIcon from '@lucide/svelte/icons/ungroup';
 	import {
 		Background,
 		BackgroundVariant,
-		type Connection,
 		Controls,
-		type Edge,
+		type DefaultEdgeOptions,
 		MiniMap,
-		type Node,
 		SvelteFlow,
-		useOnSelectionChange,
 		useSvelteFlow
 	} from '@xyflow/svelte';
-	import '@xyflow/svelte/dist/style.css';
 	import { mode, toggleMode } from 'mode-watcher';
 	import { toast } from 'svelte-sonner';
 
-	import InputNode from '#lib/components/nodes/Input.svelte';
-	import NeuronGroupNode from '#lib/components/nodes/NeuronGroup.svelte';
-	import NeuronGroupParentNode from '#lib/components/nodes/NeuronGroupParent.svelte';
-	import OutputNode from '#lib/components/nodes/Output.svelte';
+	import InputNode from '#lib/components/nodes/InputNode.svelte';
+	import NeuronGroupNode from '#lib/components/nodes/NeuronGroupNode.svelte';
+	import NeuronGroupParentNode from '#lib/components/nodes/NeuronGroupParentNode.svelte';
+	import OutputNode from '#lib/components/nodes/OutputNode.svelte';
 	import ConnectionProperties from '#lib/components/properties/Connection.svelte';
 	import GroupProperties from '#lib/components/properties/Group.svelte';
 	import InputProperties from '#lib/components/properties/Input.svelte';
+	import LinkProperties from '#lib/components/properties/Link.svelte';
 	import NeuronsProperties from '#lib/components/properties/Neurons.svelte';
 	import OutputProperties from '#lib/components/properties/Output.svelte';
 
@@ -42,126 +54,28 @@
 		outputNode: OutputNode
 	};
 
-	const propertiesTypes = {
-		default: ConnectionProperties,
-		inputNode: InputProperties,
-		neuronGroup: NeuronsProperties,
-		neuronGroupParent: GroupProperties,
-		outputNode: OutputProperties
+	const propertiesComponents = {
+		connection: ConnectionProperties,
+		group: GroupProperties,
+		input: InputProperties,
+		neurons: NeuronsProperties,
+		output: OutputProperties
+	} as const;
+
+	const defaultEdgeOptions: DefaultEdgeOptions = {
+		data: defaultConnectionData()
 	};
-
-	let selected: Edge | Node | null = $state.raw(null);
-
-	useOnSelectionChange(({ edges, nodes }) => {
-		selected = nodes[0] ?? edges[0] ?? null;
-	});
-
-	let SelectedProperties = $derived.by(() => {
-		if (!selected) return null;
-
-		const itemType = selected.type ?? 'default';
-
-		if (itemType in propertiesTypes) {
-			return propertiesTypes[itemType as keyof typeof propertiesTypes];
-		}
-
-		return null;
-	});
-
-	let nodes = $state.raw([
-		{
-			data: { label: 'Neural Cluster A' },
-			height: 400,
-			id: 'group-1',
-			position: { x: 0, y: 0 },
-			type: 'neuronGroupParent',
-			width: 500
-		},
-		{
-			data: { name: 'Inner Node 1' },
-			extent: 'parent',
-			id: 'inner-neuron-1',
-			parentId: 'group-1',
-			position: { x: 40, y: 60 },
-			type: 'neuronGroup'
-		},
-		{
-			data: { name: 'Inner Node 2' },
-			extent: 'parent',
-			id: 'inner-neuron-2',
-			parentId: 'group-1',
-			position: { x: 230, y: 60 },
-			type: 'neuronGroup'
-		},
-		{
-			data: {},
-			id: '1',
-			position: { x: 230, y: 60 },
-			type: 'inputNode'
-		},
-		{
-			data: {},
-			id: '2',
-			position: { x: 230, y: 60 },
-			type: 'outputNode'
-		}
-	]);
 
 	const { screenToFlowPosition } = useSvelteFlow();
 
-	function addNode(type: string, clientX: number, clientY: number) {
-		const position = screenToFlowPosition({ x: clientX, y: clientY });
+	// CONTEXT MENU
+	type ContextTarget =
+		| { childId: string; parentId: string; type: 'group-child' }
+		| { id: string; type: 'edge' }
+		| { id: string; type: 'node' }
+		| { type: 'pane' };
 
-		const newNode: Node = {
-			data: {},
-			id: `${type}-${Date.now()}`,
-			position,
-			selected: true,
-			type
-		};
-
-		// deselect everything else so the new node is the selection
-		nodes = [...nodes.map((n) => (n.selected ? { ...n, selected: false } : n)), newNode];
-	}
-
-	const isValidConnection = (connection: Connection | Edge): boolean => {
-		const sourceNode = nodes.find((n) => n.id === connection.source);
-		const targetNode = nodes.find((n) => n.id === connection.target);
-
-		if (!sourceNode || !targetNode) {
-			return false;
-		}
-
-		if (sourceNode.type === 'inputNode') {
-			if (targetNode.type !== 'neuronGroup' && targetNode.type !== 'neuronGroupParent') {
-				return false;
-			}
-
-			const outgoingEdges = edges.filter((edge) => edge.source === connection.source);
-			if (outgoingEdges.length >= 1) {
-				return false;
-			}
-		}
-
-		if (targetNode.type === 'outputNode') {
-			if (sourceNode.type !== 'neuronGroup' && sourceNode.type !== 'neuronGroupParent') {
-				return false;
-			}
-
-			const incomingEdges = edges.filter((edge) => edge.target === connection.target);
-			if (incomingEdges.length >= 1) {
-				return false;
-			}
-		}
-
-		return true;
-	};
-
-	let edges = $state.raw([{ id: 'e1-2', source: '1', target: '2' }]);
-
-	let target = $state<
-		{ id: string; type: 'edge' } | { id: string; type: 'node' } | { type: 'pane' }
-	>({ type: 'pane' });
+	let target = $state<ContextTarget>({ type: 'pane' });
 
 	let menuPosition = $state({ x: 0, y: 0 });
 	let menuOpen = $state(false);
@@ -171,112 +85,74 @@
 			DOMRect.fromRect({ height: 0, width: 0, x: menuPosition.x, y: menuPosition.y })
 	};
 
-	function deleteNode(id?: string) {
-		if (!id) return;
-		nodes = nodes.filter((n) => n.id !== id);
-		edges = edges.filter((e) => e.source !== id && e.target !== id);
-	}
+	type MenuEvent = { clientX: number; clientY: number; preventDefault(): void };
 
-	function openContextMenu(event: MouseEvent) {
+	function openContextMenu(event: MenuEvent) {
 		event.preventDefault();
-
-		menuPosition = {
-			x: event.clientX,
-			y: event.clientY
-		};
-
+		menuPosition = { x: event.clientX, y: event.clientY };
 		menuOpen = true;
 	}
-	const GROUP_PADDING = 40;
-	const GROUP_HEADER = 40; // extra room at the top for the group's label
 
-	type GroupResult = { id: string; ok: true } | { ok: false; reason: string };
-
-	function getSize(n: Node) {
-		return {
-			height: n.height ?? n.measured?.height ?? n.initialHeight ?? 0,
-			width: n.width ?? n.measured?.width ?? n.initialWidth ?? 0
-		};
+	function openEdgeMenu(edgeId: string, event: MenuEvent) {
+		target = { id: edgeId, type: 'edge' };
+		openContextMenu(event);
 	}
 
-	function groupSelectedNodes(label = 'New cluster'): GroupResult {
-		const selected = nodes.filter((n) => n.selected);
-		if (selected.length < 2) return { ok: false, reason: 'Select at least two nodes.' };
+	function openGroupChildMenu(childId: string, parentId: string, event: MenuEvent) {
+		target = { childId, parentId, type: 'group-child' };
+		openContextMenu(event);
+	}
 
-		// 1. type rule: all neuronGroup OR all neuronGroupParent
-		const type = selected[0].type;
-		if (type !== 'neuronGroup' && type !== 'neuronGroupParent')
-			return { ok: false, reason: 'Only neuron groups can be grouped.' };
-		if (!selected.every((n) => n.type === type))
-			return { ok: false, reason: 'Selected nodes must all be of the same type.' };
+	function openNodeMenu(nodeId: string, event: MenuEvent) {
+		target = { id: nodeId, type: 'node' };
+		openContextMenu(event);
+	}
 
-		// 2. all selected nodes must live in the same coordinate space (same parent)
-		const parentId = selected[0].parentId;
-		if (!selected.every((n) => n.parentId === parentId))
-			return { ok: false, reason: 'Selected nodes must share the same parent.' };
+	function openPaneMenu(event: MenuEvent) {
+		target = { type: 'pane' };
+		openContextMenu(event);
+	}
 
-		const selectedIds = new Set(selected.map((n) => n.id));
+	// DIALOGS
+	let dialogMode = $state<'export' | 'import' | 'modelSettings' | 'neuronTypes' | null>(null);
+	let exportText = $state('');
+	let exportIssues = $state<ConfigIssue[]>([]);
 
-		// 3. the new group is a neuronGroupParent, so it may only sit next to other
-		//    neuronGroupParents inside the old parent (otherwise that parent gets mixed children)
-		if (
-			parentId &&
-			nodes.some(
-				(n) => n.parentId === parentId && !selectedIds.has(n.id) && n.type !== 'neuronGroupParent'
-			)
-		)
-			return { ok: false, reason: 'The parent group would end up with mixed child types.' };
+	function addNode(
+		type: 'inputNode' | 'neuronGroup' | 'outputNode',
+		clientX: number,
+		clientY: number
+	) {
+		graph.addNode(type, screenToFlowPosition({ x: clientX, y: clientY }));
+	}
 
-		// bounding box of the selection (same coordinate space, so no absolute-position math)
-		let maxX = -Infinity,
-			maxY = -Infinity,
-			minX = Infinity,
-			minY = Infinity;
-		for (const n of selected) {
-			const { height, width } = getSize(n);
-			minX = Math.min(minX, n.position.x);
-			minY = Math.min(minY, n.position.y);
-			maxX = Math.max(maxX, n.position.x + width);
-			maxY = Math.max(maxY, n.position.y + height);
+	function importYaml(text: string) {
+		const result = parseYamlConfig(text);
+		if (!result.ok) {
+			toast.error(result.error);
+			return;
 		}
+		graph.nodes = result.nodes;
+		graph.edges = result.edges;
+		graph.clearSelection();
+		dialogMode = null;
+		toast.success('Configuration imported');
+	}
 
-		const groupId = `group-${crypto.randomUUID()}`;
-		const groupPos = { x: minX - GROUP_PADDING, y: minY - GROUP_PADDING - GROUP_HEADER };
+	function openExport() {
+		const { config, issues } = deriveConfig(graph.nodes, graph.edges, neuronTypes);
+		exportIssues = issues;
+		exportText = configToYamlText(config);
+		dialogMode = 'export';
+	}
 
-		const group: Node = {
-			data: { label },
-			height: maxY - minY + GROUP_PADDING * 2 + GROUP_HEADER,
-			id: groupId,
-			position: groupPos,
-			selected: true,
-			type: 'neuronGroupParent',
-			width: maxX - minX + GROUP_PADDING * 2,
-			...(parentId && { parentId })
-		};
-
-		// reparent the children: positions become relative to the new group
-		const next = nodes.map((n) =>
-			selectedIds.has(n.id)
-				? {
-						...n,
-						extent: 'parent' as const,
-						parentId: groupId,
-						position: { x: n.position.x - groupPos.x, y: n.position.y - groupPos.y },
-						selected: false
-					}
-				: n
-		);
-
-		// Svelte Flow requires parents to come before their children in the array.
-		// Inserting at the first selected node's index also keeps it after its own parent.
-		next.splice(
-			nodes.findIndex((n) => selectedIds.has(n.id)),
-			0,
-			group
-		);
-
-		nodes = next;
-		return { id: groupId, ok: true };
+	async function uploadConfig(name: string, text: string, overwrite: boolean) {
+		try {
+			await saveConfig(name, text, overwrite);
+			toast.success(`Configuration "${name}" saved`);
+		} catch (error) {
+			toast.error(error instanceof Error ? error.message : 'Could not save configuration');
+		}
 	}
 </script>
 
@@ -285,121 +161,49 @@
 		<Menubar.Trigger>File</Menubar.Trigger>
 		<Menubar.Content>
 			<Menubar.Group>
+				<Menubar.Item onclick={openExport}>
+					<FileDown />
+					Export YAML… <Menubar.Shortcut>⌘E</Menubar.Shortcut>
+				</Menubar.Item>
+				<Menubar.Item onclick={() => (dialogMode = 'import')}>
+					<FileUp />
+					Import YAML… <Menubar.Shortcut>⌘I</Menubar.Shortcut>
+				</Menubar.Item>
+				<Menubar.Separator />
 				<Menubar.Item onclick={toggleMode}>
-					<SunIcon
-						class="h-[1.2rem] w-[1.2rem] scale-100 rotate-0 transition-all! dark:scale-0 dark:-rotate-90"
-					/>
-					<MoonIcon
-						class="absolute h-[1.2rem] w-[1.2rem] scale-0 rotate-90 transition-all! dark:scale-100 dark:rotate-0"
-					/>
+					{#if mode.current === 'dark'}
+						<SunIcon class="size-4" />
+					{:else}
+						<MoonIcon class="size-4" />
+					{/if}
 					Toggle mode
 				</Menubar.Item>
-				<Menubar.Item>
-					New Tab <Menubar.Shortcut>⌘T</Menubar.Shortcut>
-				</Menubar.Item>
-				<Menubar.Item>
-					New Window <Menubar.Shortcut>⌘N</Menubar.Shortcut>
-				</Menubar.Item>
-				<Menubar.Item disabled>New Incognito Window</Menubar.Item>
-			</Menubar.Group>
-			<Menubar.Separator />
-			<Menubar.Group>
-				<Menubar.Sub>
-					<Menubar.SubTrigger>Share</Menubar.SubTrigger>
-					<Menubar.SubContent>
-						<Menubar.Group>
-							<Menubar.Item>Email link</Menubar.Item>
-							<Menubar.Item>Messages</Menubar.Item>
-							<Menubar.Item>Notes</Menubar.Item>
-						</Menubar.Group>
-					</Menubar.SubContent>
-				</Menubar.Sub>
-			</Menubar.Group>
-			<Menubar.Separator />
-			<Menubar.Group>
-				<Menubar.Item>
-					Print... <Menubar.Shortcut>⌘P</Menubar.Shortcut>
-				</Menubar.Item>
 			</Menubar.Group>
 		</Menubar.Content>
 	</Menubar.Menu>
 	<Menubar.Menu>
-		<Menubar.Trigger>Edit</Menubar.Trigger>
+		<Menubar.Trigger>Model</Menubar.Trigger>
 		<Menubar.Content>
 			<Menubar.Group>
-				<Menubar.Item>
-					Undo <Menubar.Shortcut>⌘Z</Menubar.Shortcut>
+				<Menubar.Item onclick={() => (dialogMode = 'neuronTypes')}>
+					<BrainCircuit />
+					Neuron types…
 				</Menubar.Item>
-				<Menubar.Item>
-					Redo <Menubar.Shortcut>⇧⌘Z</Menubar.Shortcut>
+				<Menubar.Item onclick={() => (dialogMode = 'modelSettings')}>
+					<Cog />
+					Plasticity & reactions…
 				</Menubar.Item>
-			</Menubar.Group>
-			<Menubar.Separator />
-			<Menubar.Group>
-				<Menubar.Sub>
-					<Menubar.SubTrigger>Find</Menubar.SubTrigger>
-					<Menubar.SubContent>
-						<Menubar.Group>
-							<Menubar.Item>Search the web</Menubar.Item>
-						</Menubar.Group>
-						<Menubar.Separator />
-						<Menubar.Group>
-							<Menubar.Item>Find...</Menubar.Item>
-							<Menubar.Item>Find Next</Menubar.Item>
-							<Menubar.Item>Find Previous</Menubar.Item>
-						</Menubar.Group>
-					</Menubar.SubContent>
-				</Menubar.Sub>
-			</Menubar.Group>
-			<Menubar.Separator />
-			<Menubar.Group>
-				<Menubar.Item>Cut</Menubar.Item>
-				<Menubar.Item>Copy</Menubar.Item>
-				<Menubar.Item>Paste</Menubar.Item>
 			</Menubar.Group>
 		</Menubar.Content>
 	</Menubar.Menu>
 	<Menubar.Menu>
-		<Menubar.Trigger>View</Menubar.Trigger>
-		<Menubar.Content class="w-44">
-			<Menubar.Group>
-				<Menubar.CheckboxItem>Bookmarks Bar</Menubar.CheckboxItem>
-				<Menubar.CheckboxItem>Full URLs</Menubar.CheckboxItem>
-			</Menubar.Group>
-			<Menubar.Separator />
-			<Menubar.Group>
-				<Menubar.Item inset>
-					Reload <Menubar.Shortcut>⌘R</Menubar.Shortcut>
-				</Menubar.Item>
-				<Menubar.Item disabled inset>
-					Force Reload <Menubar.Shortcut>⇧⌘R</Menubar.Shortcut>
-				</Menubar.Item>
-			</Menubar.Group>
-			<Menubar.Separator />
-			<Menubar.Group>
-				<Menubar.Item inset>Toggle Fullscreen</Menubar.Item>
-			</Menubar.Group>
-			<Menubar.Separator />
-			<Menubar.Group>
-				<Menubar.Item inset>Hide Sidebar</Menubar.Item>
-			</Menubar.Group>
-		</Menubar.Content>
-	</Menubar.Menu>
-	<Menubar.Menu>
-		<Menubar.Trigger>Profiles</Menubar.Trigger>
+		<Menubar.Trigger>Simulation</Menubar.Trigger>
 		<Menubar.Content>
-			<Menubar.RadioGroup>
-				<Menubar.RadioItem value="andy">Andy</Menubar.RadioItem>
-				<Menubar.RadioItem value="benoit">Benoit</Menubar.RadioItem>
-				<Menubar.RadioItem value="Luis">Luis</Menubar.RadioItem>
-			</Menubar.RadioGroup>
-			<Menubar.Separator />
 			<Menubar.Group>
-				<Menubar.Item inset>Edit...</Menubar.Item>
-			</Menubar.Group>
-			<Menubar.Separator />
-			<Menubar.Group>
-				<Menubar.Item inset>Add Profile...</Menubar.Item>
+				<Menubar.Item onclick={() => (window.location.href = '/simulation')}>
+					<Play />
+					Open Simulation…
+				</Menubar.Item>
 			</Menubar.Group>
 		</Menubar.Content>
 	</Menubar.Menu>
@@ -408,24 +212,20 @@
 	<Resizable.Pane defaultSize={75}>
 		<SvelteFlow
 			colorMode={mode.current}
+			{defaultEdgeOptions}
 			fitView
-			{isValidConnection}
+			isValidConnection={graph.isValidConnection}
 			{nodeTypes}
-			onedgecontextmenu={({ edge, event }) => {
-				target = { id: edge.id, type: 'edge' };
-				openContextMenu(event);
-			}}
-			onnodecontextmenu={({ event, node }) => {
-				target = { id: node.id, type: 'node' };
-				openContextMenu(event);
-			}}
-			onpanecontextmenu={({ event }) => {
-				target = { type: 'pane' };
-				openContextMenu(event);
-			}}
+			onedgecontextmenu={({ edge, event }) => openEdgeMenu(edge.id, event)}
+			onnodecontextmenu={({ event, node }) =>
+				node.parentId && isGroupNode(node)
+					? openGroupChildMenu(node.id, node.parentId, event)
+					: openNodeMenu(node.id, event)}
+			onpanecontextmenu={({ event }) => openPaneMenu(event)}
+			onselectionchange={({ edges, nodes }) => graph.setSelection({ edges, nodes })}
 			selectNodesOnDrag={false}
-			bind:nodes
-			bind:edges
+			bind:nodes={graph.nodes}
+			bind:edges={graph.edges}
 		>
 			<MiniMap />
 			<Controls />
@@ -434,8 +234,17 @@
 	</Resizable.Pane>
 	<Resizable.Handle withHandle />
 	<Resizable.Pane class="p-4" defaultSize={25}>
-		{#if SelectedProperties && selected}
-			<SelectedProperties id={selected.id} data={selected.data} />
+		{@const kind = graph.propertiesKind}
+		{#if kind && graph.selected}
+			{@const Properties =
+				kind === 'input-link' || kind === 'output-link'
+					? LinkProperties
+					: (propertiesComponents[kind] ?? ConnectionProperties)}
+			<Properties
+				id={graph.selected.id}
+				data={graph.selected.data}
+				onpatch={(_id, patch) => graph.patchSelectedProperties(patch)}
+			/>
 		{:else}
 			<p>Select a node to configure its properties.</p>
 		{/if}
@@ -443,19 +252,50 @@
 </Resizable.PaneGroup>
 
 <DropdownMenu.Root bind:open={menuOpen}>
-	<DropdownMenu.Content class="z-50 w-48" avoidCollisions={false} customAnchor={anchor}>
-		{#if target.type === 'node'}
-			<DropdownMenu.Item onSelect={() => deleteNode(target.id)} variant="destructive"
-				><TrashIcon />Delete node</DropdownMenu.Item
-			>
-		{:else if target.type === 'edge'}
+	<DropdownMenu.Content class="z-50 w-56" avoidCollisions={false} customAnchor={anchor}>
+		{#if target.type === 'edge'}
+			{@const edgeId = target.id}
 			<DropdownMenu.Item
-				onSelect={() => (edges = edges.filter((e) => e.id !== target.id))}
+				onSelect={() => (graph.edges = graph.edges.filter((e) => e.id !== edgeId))}
 				variant="destructive"
 			>
 				<TrashIcon />
-				Delete edge
+				Delete connection
 			</DropdownMenu.Item>
+		{:else if target.type === 'group-child'}
+			{@const childId = target.childId}
+			{@const parentId = target.parentId}
+			<DropdownMenu.Item onSelect={() => graph.removeChildFromGroup(childId, parentId)}>
+				<UngroupIcon />
+				Remove from group
+			</DropdownMenu.Item>
+			<DropdownMenu.Separator />
+			<DropdownMenu.Item onSelect={() => graph.deleteNode(childId)} variant="destructive">
+				<TrashIcon />
+				Delete node
+			</DropdownMenu.Item>
+		{:else if target.type === 'node'}
+			{@const nodeId = target.id}
+			{@const node = graph.nodeById(nodeId)}
+			{#if node && isGroupNode(node)}
+				<DropdownMenu.Item onSelect={() => graph.ungroupNode(nodeId)}>
+					<UngroupIcon />
+					Ungroup (release children)
+				</DropdownMenu.Item>
+				<DropdownMenu.Separator />
+				<DropdownMenu.Item
+					onSelect={() => graph.deleteNodeWithChildren(nodeId)}
+					variant="destructive"
+				>
+					<TrashIcon />
+					Delete group with children
+				</DropdownMenu.Item>
+			{:else}
+				<DropdownMenu.Item onSelect={() => graph.deleteNode(nodeId)} variant="destructive">
+					<TrashIcon />
+					Delete node
+				</DropdownMenu.Item>
+			{/if}
 		{:else}
 			<DropdownMenu.Group>
 				<DropdownMenu.Label>Add</DropdownMenu.Label>
@@ -471,16 +311,45 @@
 					<Cog />
 					Output
 				</DropdownMenu.Item>
+			</DropdownMenu.Group>
+			<DropdownMenu.Separator />
+			<DropdownMenu.Group>
+				<DropdownMenu.Label>Group</DropdownMenu.Label>
 				<DropdownMenu.Item
 					onSelect={() => {
-						const res = groupSelectedNodes();
-						if (!res.ok) toast.error(res.reason); // svelte-sonner, or however you show errors
+						const res = graph.groupSelectedNodes();
+						if (!res.ok) toast.error(res.reason);
 					}}
 				>
 					<Component />
-					Group
+					Group selected nodes
 				</DropdownMenu.Item>
 			</DropdownMenu.Group>
 		{/if}
 	</DropdownMenu.Content>
 </DropdownMenu.Root>
+
+{#if dialogMode === 'export'}
+	<YamlDialog
+		issues={exportIssues}
+		mode="export"
+		onclose={() => (dialogMode = null)}
+		onupload={uploadConfig}
+		text={exportText}
+	/>
+{:else if dialogMode === 'import'}
+	<YamlDialog mode="import" onclose={() => (dialogMode = null)} onimport={importYaml} text="" />
+{:else if dialogMode === 'neuronTypes'}
+	<NeuronTypesDialog
+		onadd={(name) => {
+			const ok = addNeuronType(name);
+			if (!ok) toast.error(`Type "${name}" already exists.`);
+			return ok;
+		}}
+		onclose={() => (dialogMode = null)}
+		ondelete={(name) => graph.cascadeDeleteType(name)}
+		onrename={(oldName, newName) => graph.cascadeRenameType(oldName, newName)}
+	/>
+{:else if dialogMode === 'modelSettings'}
+	<ModelSettingsDialog onclose={() => (dialogMode = null)} />
+{/if}

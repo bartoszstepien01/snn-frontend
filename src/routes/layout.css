@@ -127,7 +127,9 @@
 	html {
 		@apply h-full font-mono;
 	}
-	body > div {
+	/* full-height flex root for the app; must NOT match the floating-layer portals
+	   (select/menu popovers), which are also body children and would inherit h-dvh */
+	body > :first-child {
 		@apply flex! h-dvh flex-col;
 	}
 }

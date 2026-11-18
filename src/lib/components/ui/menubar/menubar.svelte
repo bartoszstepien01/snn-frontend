@@ -1,17 +1,18 @@
 <script lang="ts">
-	import { Menubar as MenubarPrimitive } from "bits-ui";
-	import { cn } from "#lib/utils.js";
+	import { Menubar as MenubarPrimitive } from 'bits-ui';
+
+	import { cn } from '#lib/utils.js';
 
 	let {
-		ref = $bindable(null),
 		class: className,
+		ref = $bindable(null),
 		...restProps
 	}: MenubarPrimitive.RootProps = $props();
 </script>
 
 <MenubarPrimitive.Root
-	bind:ref
+	class={cn('flex h-8 items-center gap-0.5 rounded-none border p-1', className)}
 	data-slot="menubar"
-	class={cn("h-8 gap-0.5 rounded-none border p-1 flex items-center", className)}
+	bind:ref
 	{...restProps}
 />

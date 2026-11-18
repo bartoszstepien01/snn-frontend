@@ -1,8 +1,12 @@
 <script lang="ts">
+	import type { GroupData } from '$lib/model/types';
+
 	import * as Card from '$lib/components/ui/card/index.js';
 	import { Handle, type NodeProps, NodeResizer, Position } from '@xyflow/svelte';
 
 	let { data, selected }: NodeProps = $props();
+
+	const d = $derived(data as Partial<GroupData>);
 </script>
 
 <NodeResizer
@@ -22,7 +26,7 @@
 		<Card.Header class="pb-2">
 			<div class="flex items-center justify-between">
 				<Card.Title class="text-sm font-semibold text-card-foreground">
-					{data.name}
+					{d.name ?? data.label ?? 'Group'}
 				</Card.Title>
 			</div>
 		</Card.Header>

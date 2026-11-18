@@ -1,5 +1,5 @@
 <script lang="ts">
-	import { Menubar as MenubarPrimitive } from "bits-ui";
+	import { Menubar as MenubarPrimitive } from 'bits-ui';
 
 	let {
 		ref = $bindable(null),
@@ -9,4 +9,4 @@
 	} = $props();
 </script>
 
-<MenubarPrimitive.Group bind:ref data-slot="menubar-group" {...restProps} />
+<MenubarPrimitive.Group data-slot="menubar-group" bind:ref {...restProps} />

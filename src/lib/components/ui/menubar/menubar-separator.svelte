@@ -1,17 +1,18 @@
 <script lang="ts">
-	import { Menubar as MenubarPrimitive } from "bits-ui";
-	import { cn } from "#lib/utils.js";
+	import { Menubar as MenubarPrimitive } from 'bits-ui';
+
+	import { cn } from '#lib/utils.js';
 
 	let {
-		ref = $bindable(null),
 		class: className,
+		ref = $bindable(null),
 		...restProps
 	}: MenubarPrimitive.SeparatorProps = $props();
 </script>
 
 <MenubarPrimitive.Separator
-	bind:ref
+	class={cn('-mx-1 my-1 h-px bg-border', className)}
 	data-slot="menubar-separator"
-	class={cn("bg-border -mx-1 my-1 h-px", className)}
+	bind:ref
 	{...restProps}
 />

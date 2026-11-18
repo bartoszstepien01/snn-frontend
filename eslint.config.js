@@ -10,6 +10,7 @@ import ts from 'typescript-eslint';
 const gitignorePath = path.resolve(import.meta.dirname, '.gitignore');
 
 export default defineConfig(
+	{ ignores: ['SNN-Mouse-Simulation-JAVA/**'] },
 	includeIgnoreFile(gitignorePath),
 	js.configs.recommended,
 	ts.configs.recommended,
@@ -58,6 +59,21 @@ export default defineConfig(
 			'svelte/no-at-html-tags': 'warn',
 			'svelte/sort-attributes': 'warn',
 			'svelte/valid-compile': 'error'
+		}
+	},
+	{
+		// vendored shadcn-svelte components may link to arbitrary hrefs (Button); the
+		// route-resolver rule only makes sense for app-owned Svelte files
+		files: ['src/lib/components/ui/**'],
+		rules: {
+			'svelte/no-navigation-without-resolve': 'off'
+		}
+	},
+	{
+		// CLI test drivers print to stdout by design
+		files: ['scripts/**'],
+		rules: {
+			'no-console': 'off'
 		}
 	}
 );

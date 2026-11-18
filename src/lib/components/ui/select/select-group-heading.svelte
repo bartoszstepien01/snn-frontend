@@ -1,20 +1,22 @@
 <script lang="ts">
-	import { Select as SelectPrimitive } from "bits-ui";
-	import { cn } from "#lib/utils.js";
-	import type { ComponentProps } from "svelte";
+	import type { ComponentProps } from 'svelte';
+
+	import { Select as SelectPrimitive } from 'bits-ui';
+
+	import { cn } from '#lib/utils.js';
 
 	let {
-		ref = $bindable(null),
-		class: className,
 		children,
+		class: className,
+		ref = $bindable(null),
 		...restProps
 	}: ComponentProps<typeof SelectPrimitive.GroupHeading> = $props();
 </script>
 
 <SelectPrimitive.GroupHeading
-	bind:ref
+	class={cn('px-2 py-2 text-xs text-muted-foreground', className)}
 	data-slot="select-group-heading"
-	class={cn("text-muted-foreground px-2 py-2 text-xs", className)}
+	bind:ref
 	{...restProps}
 >
 	{@render children?.()}

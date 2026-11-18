@@ -1,12 +1,14 @@
 <script lang="ts">
-	import { Menubar as MenubarPrimitive } from "bits-ui";
-	import { cn } from "#lib/utils.js";
-	import type { ComponentProps } from "svelte";
+	import type { ComponentProps } from 'svelte';
+
+	import { Menubar as MenubarPrimitive } from 'bits-ui';
+
+	import { cn } from '#lib/utils.js';
 
 	let {
-		ref = $bindable(null),
-		inset,
 		class: className,
+		inset,
+		ref = $bindable(null),
 		...restProps
 	}: ComponentProps<typeof MenubarPrimitive.GroupHeading> & {
 		inset?: boolean;
@@ -14,9 +16,9 @@
 </script>
 
 <MenubarPrimitive.GroupHeading
-	bind:ref
-	data-slot="menubar-group-heading"
+	class={cn('px-2 py-2 text-xs data-inset:pl-8', className)}
 	data-inset={inset}
-	class={cn("px-2 py-2 text-xs data-inset:pl-8", className)}
+	data-slot="menubar-group-heading"
+	bind:ref
 	{...restProps}
 />

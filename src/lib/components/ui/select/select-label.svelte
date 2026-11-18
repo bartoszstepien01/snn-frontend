@@ -1,19 +1,20 @@
 <script lang="ts">
-	import { cn, type WithElementRef } from "#lib/utils.js";
-	import type { HTMLAttributes } from "svelte/elements";
+	import type { HTMLAttributes } from 'svelte/elements';
+
+	import { cn, type WithElementRef } from '#lib/utils.js';
 
 	let {
-		ref = $bindable(null),
-		class: className,
 		children,
+		class: className,
+		ref = $bindable(null),
 		...restProps
 	}: WithElementRef<HTMLAttributes<HTMLDivElement>> & {} = $props();
 </script>
 
 <div
 	bind:this={ref}
+	class={cn('px-2 py-2 text-xs text-muted-foreground', className)}
 	data-slot="select-label"
-	class={cn("text-muted-foreground px-2 py-2 text-xs", className)}
 	{...restProps}
 >
 	{@render children?.()}

@@ -1,13 +1,15 @@
 <script lang="ts">
-	import { type WithElementRef } from "bits-ui";
-	import { cn } from "#lib/utils.js";
-	import type { HTMLAttributes } from "svelte/elements";
+	import type { HTMLAttributes } from 'svelte/elements';
+
+	import { type WithElementRef } from 'bits-ui';
+
+	import { cn } from '#lib/utils.js';
 
 	let {
-		ref = $bindable(null),
-		inset,
 		children,
 		class: className,
+		inset,
+		ref = $bindable(null),
 		...restProps
 	}: WithElementRef<HTMLAttributes<HTMLElement>> & {
 		inset?: boolean;
@@ -16,9 +18,9 @@
 
 <div
 	bind:this={ref}
-	data-slot="menubar-label"
+	class={cn('px-2 py-2 text-xs data-inset:pl-8', className)}
 	data-inset={inset}
-	class={cn("px-2 py-2 text-xs data-inset:pl-8", className)}
+	data-slot="menubar-label"
 	{...restProps}
 >
 	{@render children?.()}

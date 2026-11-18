@@ -1,13 +1,14 @@
 <script lang="ts">
-	import { cn, type WithElementRef } from "#lib/utils.js";
-	import type { Snippet } from "svelte";
-	import type { HTMLAttributes } from "svelte/elements";
+	import type { Snippet } from 'svelte';
+	import type { HTMLAttributes } from 'svelte/elements';
+
+	import { cn, type WithElementRef } from '#lib/utils.js';
 
 	let {
-		ref = $bindable(null),
-		class: className,
 		children,
+		class: className,
 		errors,
+		ref = $bindable(null),
 		...restProps
 	}: WithElementRef<HTMLAttributes<HTMLDivElement>> & {
 		children?: Snippet;
@@ -36,9 +37,9 @@
 {#if hasContent}
 	<div
 		bind:this={ref}
-		role="alert"
+		class={cn('text-xs font-normal text-destructive', className)}
 		data-slot="field-error"
-		class={cn("text-destructive text-xs font-normal", className)}
+		role="alert"
 		{...restProps}
 	>
 		{#if children}

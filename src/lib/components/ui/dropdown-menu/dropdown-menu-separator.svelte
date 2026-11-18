@@ -1,17 +1,18 @@
 <script lang="ts">
-	import { DropdownMenu as DropdownMenuPrimitive } from "bits-ui";
-	import { cn } from "#lib/utils.js";
+	import { DropdownMenu as DropdownMenuPrimitive } from 'bits-ui';
+
+	import { cn } from '#lib/utils.js';
 
 	let {
-		ref = $bindable(null),
 		class: className,
+		ref = $bindable(null),
 		...restProps
 	}: DropdownMenuPrimitive.SeparatorProps = $props();
 </script>
 
 <DropdownMenuPrimitive.Separator
-	bind:ref
+	class={cn('-mx-1 h-px bg-border', className)}
 	data-slot="dropdown-menu-separator"
-	class={cn("bg-border -mx-1 h-px", className)}
+	bind:ref
 	{...restProps}
 />

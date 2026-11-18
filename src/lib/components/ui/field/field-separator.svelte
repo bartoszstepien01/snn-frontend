@@ -1,13 +1,14 @@
 <script lang="ts">
-	import { Separator } from "#lib/components/ui/separator/index.js";
-	import { cn, type WithElementRef } from "#lib/utils.js";
-	import type { Snippet } from "svelte";
-	import type { HTMLAttributes } from "svelte/elements";
+	import type { Snippet } from 'svelte';
+	import type { HTMLAttributes } from 'svelte/elements';
+
+	import { Separator } from '#lib/components/ui/separator/index.js';
+	import { cn, type WithElementRef } from '#lib/utils.js';
 
 	let {
-		ref = $bindable(null),
-		class: className,
 		children,
+		class: className,
+		ref = $bindable(null),
 		...restProps
 	}: WithElementRef<HTMLAttributes<HTMLDivElement>> & {
 		children?: Snippet;
@@ -18,15 +19,15 @@
 
 <div
 	bind:this={ref}
-	data-slot="field-separator"
+	class={cn('relative -my-2 h-5 text-xs group-data-[variant=outline]/field-group:-mb-2', className)}
 	data-content={hasContent}
-	class={cn("-my-2 h-5 text-xs group-data-[variant=outline]/field-group:-mb-2 relative", className)}
+	data-slot="field-separator"
 	{...restProps}
 >
 	<Separator class="absolute inset-0 top-1/2" />
 	{#if children}
 		<span
-			class="text-muted-foreground px-2 relative mx-auto block w-fit bg-background"
+			class="relative mx-auto block w-fit bg-background px-2 text-muted-foreground"
 			data-slot="field-separator-content"
 		>
 			{@render children()}

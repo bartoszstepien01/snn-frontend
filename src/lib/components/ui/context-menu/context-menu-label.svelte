@@ -1,12 +1,13 @@
 <script lang="ts">
-	import { cn, type WithElementRef } from "#lib/utils.js";
-	import type { HTMLAttributes } from "svelte/elements";
+	import type { HTMLAttributes } from 'svelte/elements';
+
+	import { cn, type WithElementRef } from '#lib/utils.js';
 
 	let {
-		ref = $bindable(null),
+		children,
 		class: className,
 		inset,
-		children,
+		ref = $bindable(null),
 		...restProps
 	}: WithElementRef<HTMLAttributes<HTMLDivElement>> & {
 		inset?: boolean;
@@ -15,9 +16,9 @@
 
 <div
 	bind:this={ref}
-	data-slot="context-menu-label"
+	class={cn('px-2 py-2 text-xs text-muted-foreground data-inset:pl-7', className)}
 	data-inset={inset}
-	class={cn("text-muted-foreground px-2 py-2 text-xs data-inset:pl-7", className)}
+	data-slot="context-menu-label"
 	{...restProps}
 >
 	{@render children?.()}

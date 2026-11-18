@@ -1,13 +1,51 @@
 <script lang="ts">
+	import type { NeuronsData } from '$lib/model/types';
+
+	import { Button } from '$lib/components/ui/button/index';
 	import * as Field from '$lib/components/ui/field/index';
 	import { Input } from '$lib/components/ui/input/index';
 	import * as Select from '$lib/components/ui/select/index';
+	import { listNeuronTypes } from '$lib/model/neuron-types.svelte';
 	import BrainCircuit from '@lucide/svelte/icons/brain-circuit';
-	import { type NodeProps, useSvelteFlow } from '@xyflow/svelte';
+	import Plus from '@lucide/svelte/icons/plus';
+	import Trash2 from '@lucide/svelte/icons/trash-2';
 
-	let { data, id }: NodeProps = $props();
+	let {
+		data,
+		id,
+		onpatch
+	}: {
+		data?: Record<string, unknown>;
+		id: string;
+		onpatch: (id: string, patch: Record<string, unknown>) => void;
+	} = $props();
 
-	let { updateNodeData } = useSvelteFlow();
+	const d = $derived((data ?? {}) as NeuronsData);
+
+	function addEntry() {
+		const used = new Set((d.neurons ?? []).map((e) => e.type));
+		const candidate = listNeuronTypes().find((t) => !used.has(t)) ?? listNeuronTypes()[0] ?? 'RS';
+		patch({ neurons: [...(d.neurons ?? []), { count: 1, type: candidate }] });
+	}
+
+	function intOrNull(raw: string): number | undefined {
+		const n = Number(raw);
+		return raw !== '' && Number.isInteger(n) && n >= 0 ? n : undefined;
+	}
+
+	function patch(next: Partial<NeuronsData>) {
+		onpatch(id, next as Record<string, unknown>);
+	}
+
+	function patchEntry(index: number, next: Partial<NeuronsData['neurons'][number]>) {
+		const neurons = [...(d.neurons ?? [])];
+		neurons[index] = { ...neurons[index], ...next };
+		patch({ neurons });
+	}
+
+	function removeEntry(index: number) {
+		patch({ neurons: (d.neurons ?? []).filter((_, i) => i !== index) });
+	}
 </script>
 
 <div class="flex items-center gap-3">
@@ -26,11 +64,11 @@
 			<Input
 				id="name"
 				oninput={(evt) => {
-					updateNodeData(id, { ...data, name: evt.currentTarget.value });
+					patch({ name: evt.currentTarget.value });
 				}}
 				placeholder="e.g., Cortical_Excitatory_L23"
 				type="text"
-				value={data.name}
+				value={d.name}
 			/>
 			<Field.Description>
 				A unique label to identify this population within the network topology.
@@ -40,46 +78,68 @@
 
 	<Field.Separator />
 
-	<div class="grid grid-cols-2 gap-4">
-		<Field.Field>
-			<Field.Label for="count">Neuron Count</Field.Label>
-			<Input
-				id="count"
-				min="1"
-				oninput={(evt) => {
-					updateNodeData(id, { ...data, count: Number(evt.currentTarget.value) });
-				}}
-				placeholder="e.g., 1000"
-				step="1"
-				type="number"
-				value={data.count}
-			/>
-			<Field.Description>
-				Total number of parallel neurons instantiated in this group.
-			</Field.Description>
-		</Field.Field>
+	<Field.Set>
+		<div class="flex items-center justify-between">
+			<Field.Title>Neurons in this group</Field.Title>
+			<Button class="size-7 rounded-none" onclick={addEntry} variant="outline">
+				<Plus />
+			</Button>
+		</div>
+		<Field.Description>
+			A leaf group lists one or more neuron populations; each entry becomes a `type / count` pair in
+			the group's `neurons` YAML list.
+		</Field.Description>
 
-		<Field.Field>
-			<Field.Label for="type">Electrophysiological Type</Field.Label>
-			<Select.Root
-				name="type"
-				onValueChange={(val) => {
-					if (val) updateNodeData(id, { ...data, type: val });
-				}}
-				type="single"
-				value={data.type}
-			>
-				<Select.Trigger>
-					<Select.Value placeholder="Select firing pattern..." />
-				</Select.Trigger>
-				<Select.Content>
-					<Select.Item value="RS">RS — Regular Spiking (Excitatory)</Select.Item>
-					<Select.Item value="FS">FS — Fast Spiking (Inhibitory)</Select.Item>
-				</Select.Content>
-			</Select.Root>
-			<Field.Description>
-				Determines the membrane dynamics and spike-frequency adaptation mode.
-			</Field.Description>
-		</Field.Field>
-	</div>
+		{#each d.neurons ?? [] as entry, index (index)}
+			<div class="flex items-end gap-2">
+				<Field.Field class="flex-1">
+					<Field.Label for={`neuron-type-${index}`}>Type</Field.Label>
+					<Select.Root
+						name={`neuron-type-${index}`}
+						onValueChange={(val) => {
+							if (val) patchEntry(index, { type: val });
+						}}
+						type="single"
+						value={entry.type}
+					>
+						<Select.Trigger id={`neuron-type-${index}`}>
+							<Select.Value placeholder="Select type..." />
+						</Select.Trigger>
+						<Select.Content>
+							{#each listNeuronTypes() as t (t)}
+								<Select.Item value={t}>{t}</Select.Item>
+							{:else}
+								<Select.Item value="RS">RS (no types defined)</Select.Item>
+							{/each}
+						</Select.Content>
+					</Select.Root>
+				</Field.Field>
+
+				<Field.Field class="w-24">
+					<Field.Label for={`neuron-count-${index}`}>Count</Field.Label>
+					<Input
+						id={`neuron-count-${index}`}
+						min="0"
+						oninput={(e) =>
+							intOrNull(e.currentTarget.value) !== undefined &&
+							patchEntry(index, { count: intOrNull(e.currentTarget.value)! })}
+						placeholder="e.g., 1000"
+						step="1"
+						type="number"
+						value={entry.count}
+					/>
+				</Field.Field>
+
+				<Button
+					class="size-7 shrink-0 rounded-none"
+					onclick={() => removeEntry(index)}
+					variant="outline"
+				>
+					<Trash2 />
+				</Button>
+			</div>
+		{:else}
+			<p class="text-sm text-muted-foreground">No neuron entries yet — add one above.</p>
+		{/each}
+	</Field.Set>
 </Field.Group>
