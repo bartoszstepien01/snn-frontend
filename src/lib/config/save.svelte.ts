@@ -1,7 +1,7 @@
 import { goto } from '$app/navigation';
 import { resolve } from '$app/paths';
 import { saveConfig } from '$lib/simulation/api';
-import { isValidName } from '$lib/snn/names';
+import { isValidConfigName } from '$lib/snn/names';
 import { toast } from 'svelte-sonner';
 
 import { activeBrain } from './active-brain.svelte';
@@ -13,7 +13,7 @@ import { activeBrain } from './active-brain.svelte';
 class SaveState {
 	busy = $state(false);
 	name = $state('');
-	canSubmit = $derived(isValidName(this.name) && !this.busy);
+	canSubmit = $derived(isValidConfigName(this.name) && !this.busy);
 	dialogOpen = $state(false);
 
 	/** Last save error, surfaced by editors (e.g. text editor diagnostics). */

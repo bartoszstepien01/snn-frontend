@@ -5,7 +5,6 @@
 	import { Input } from '$lib/components/ui/input/index.js';
 	import { Label } from '$lib/components/ui/label/index.js';
 	import { saveState } from '$lib/config/save.svelte';
-	import { NAME_MAX_LENGTH } from '$lib/snn/names';
 
 	function handleSubmit(event: SubmitEvent) {
 		event.preventDefault();
@@ -33,13 +32,12 @@
 					<Input
 						id="save-name"
 						autofocus
-						maxlength={NAME_MAX_LENGTH}
-						pattern="[A-Za-z0-9_-]+"
+						pattern={'[A-Za-z0-9_\\-]{1,64}(/[A-Za-z0-9_\\-]{1,64})*'}
 						placeholder="my-network"
 						required
 						bind:value={saveState.name}
 					/>
-					<Field.Description>Only letters, digits, _ and - are allowed.</Field.Description>
+					<Field.Description>Letters, digits, _ and -, with / between folders.</Field.Description>
 				</Field.Field>
 				{#if saveState.error}
 					<p

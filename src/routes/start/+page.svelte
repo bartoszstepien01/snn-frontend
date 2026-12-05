@@ -10,6 +10,7 @@
 	import { Label } from '$lib/components/ui/label/index.js';
 	import { activeBrain } from '$lib/config/active-brain.svelte';
 	import { listConfigs, readConfig, saveConfig } from '$lib/simulation/api';
+	import { isValidConfigName } from '$lib/snn/names';
 	import { yamlEditor } from '$lib/yaml/editor-state.svelte';
 	import FilePlusCorner from '@lucide/svelte/icons/file-plus-corner';
 	import FolderOpen from '@lucide/svelte/icons/folder-open';
@@ -26,7 +27,7 @@
 	let loadingConfigs = $state(false);
 	let busy = $state(false);
 
-	const canCreate = $derived(/^[A-Za-z0-9_-]{1,64}$/.test(newName) && !busy);
+	const canCreate = $derived(isValidConfigName(newName) && !busy);
 
 	async function handleCreate(event: SubmitEvent) {
 		event.preventDefault();

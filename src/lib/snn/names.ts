@@ -1,9 +1,10 @@
 /** Names are used as YAML keys and group paths, so keep them to a safe charset. */
-export const NAME_MAX_LENGTH = 64;
-export const NAME_PATTERN = /^[A-Za-z0-9_-]+$/;
 
-export function isValidName(value: string): boolean {
-	return value.length > 0 && value.length <= NAME_MAX_LENGTH && NAME_PATTERN.test(value);
+/** Config names may contain folders: name parts separated by "/". */
+const CONFIG_NAME_PATTERN = /^[A-Za-z0-9_-]{1,64}(\/[A-Za-z0-9_-]{1,64})*$/;
+
+export function isValidConfigName(value: string): boolean {
+	return CONFIG_NAME_PATTERN.test(value);
 }
 
 /** Sanitize a name input both in the DOM and in the returned value. */

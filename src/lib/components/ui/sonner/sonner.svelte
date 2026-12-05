@@ -16,7 +16,7 @@
 	theme={mode.current}
 	toastOptions={{
 		classes: {
-			toast: 'cn-toast'
+			toast: 'cn-toast whitespace-pre-line'
 		}
 	}}
 	{...restProps}

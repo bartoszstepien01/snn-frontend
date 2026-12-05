@@ -109,7 +109,7 @@
 			toast.success('Simulation reloaded');
 		} catch (err) {
 			console.error('Failed to reload simulation:', err);
-			toast.error('Failed to reload simulation');
+			toast.error(err instanceof Error ? err.message : 'Failed to reload simulation');
 		}
 	}
 

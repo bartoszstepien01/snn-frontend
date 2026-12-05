@@ -61,10 +61,16 @@ export interface StrategySchema {
 	params: StrategyParamSchema[];
 }
 
+interface ConfigError {
+	column: null | number;
+	line: null | number;
+	message: string;
+}
+
 export async function fetchStrategies(): Promise<StrategiesResponse> {
 	const response = await fetch(`${BASE_URL}/config/strategies`);
 	if (!response.ok) {
-		const message = await response.text().catch(() => '');
+		const message = errorDetail(await response.text().catch(() => ''));
 		throw new Error(message || `Could not load strategies (HTTP ${response.status}).`);
 	}
 	return (await response.json()) as StrategiesResponse;
@@ -84,14 +90,14 @@ export async function readConfig(name: string): Promise<string> {
 		const message =
 			response.status === 404
 				? `No config named "${name}" was found.`
-				: await response.text().catch(() => '');
+				: errorDetail(await response.text().catch(() => ''));
 		throw new Error(message || `Could not read config (HTTP ${response.status}).`);
 	}
 	return await response.text();
 }
 
 export async function reloadSimulation(): Promise<void> {
-	await fetch(`${BASE_URL}/reload`, { method: 'POST' });
+	await request(`${BASE_URL}/reload`, { method: 'POST' });
 }
 
 export async function saveConfig(name: string, yaml: string, overwrite: boolean): Promise<void> {
@@ -111,15 +117,15 @@ export async function saveConfig(name: string, yaml: string, overwrite: boolean)
 }
 
 export async function setSpeed(multiplier: number): Promise<void> {
-	await fetch(`${BASE_URL}/speed?multiplier=${multiplier}`, { method: 'POST' });
+	await request(`${BASE_URL}/speed?multiplier=${multiplier}`, { method: 'POST' });
 }
 
 export async function startSimulation(): Promise<void> {
-	await fetch(`${BASE_URL}/start`, { method: 'POST' });
+	await request(`${BASE_URL}/start`, { method: 'POST' });
 }
 
 export async function stopSimulation(): Promise<void> {
-	await fetch(`${BASE_URL}/stop`, { method: 'POST' });
+	await request(`${BASE_URL}/stop`, { method: 'POST' });
 }
 
 export function subscribeToStream(
@@ -151,11 +157,17 @@ function errorDetail(body: string): string {
 	if (!trimmed) return '';
 	try {
 		const json = JSON.parse(trimmed) as Record<string, unknown>;
+		const errors = Array.isArray(json.errors) ? (json.errors as ConfigError[]) : [];
+		const lines = errors.map((error) =>
+			error.line === null
+				? error.message
+				: `Line ${error.line}, column ${error.column}: ${error.message}`
+		);
 		for (const key of ['message', 'detail']) {
 			const value = json[key];
-			if (typeof value === 'string' && value.trim()) return value.trim();
+			if (typeof value === 'string' && value.trim()) return [value.trim(), ...lines].join('\n');
 		}
-		return '';
+		return lines.join('\n');
 	} catch {
 		// Not JSON: strip markup and keep the text.
 	}
@@ -164,4 +176,12 @@ function errorDetail(body: string): string {
 		.replace(/\s+/g, ' ')
 		.trim()
 		.slice(0, 2000);
+}
+
+async function request(url: string, init: RequestInit): Promise<void> {
+	const response = await fetch(url, init);
+	if (!response.ok) {
+		const message = errorDetail(await response.text().catch(() => ''));
+		throw new Error(message || `Request failed (HTTP ${response.status}).`);
+	}
 }
