@@ -1,19 +1,18 @@
 <script lang="ts">
-	import type { ConnectionData, RuleKind, WeightConfig } from '$lib/model/types';
+	import type { ConnectionData, ParamFieldDef, RuleKind, WeightConfig } from '$lib/snn/types';
 
 	import * as Field from '$lib/components/ui/field/index';
 	import * as Select from '$lib/components/ui/select/index';
-	import { listNeuronTypes } from '$lib/model/neuron-types.svelte';
-	import { weightConfigFor } from '$lib/model/node-defaults';
+	import { weightConfigFor } from '$lib/graph/defaults';
 	import {
-		type ParamDef,
-		paramSwitchPatch,
 		RULE_KIND_DEFS,
 		RULE_PARAM_KEYS,
 		ruleDef,
 		WEIGHT_KIND_DEFS,
 		weightDef
-	} from '$lib/model/schema';
+	} from '$lib/snn/connections';
+	import { paramSwitchPatch } from '$lib/snn/params';
+	import { listNeuronTypes } from '$lib/snn/settings.svelte';
 	import Unplug from '@lucide/svelte/icons/unplug';
 
 	import ParamsGrid from './ParamsGrid.svelte';
@@ -46,15 +45,18 @@
 		patch({ weight });
 	}
 
-	function patchWeightParam(param: ParamDef, value: number | undefined) {
-		if (value === undefined) return;
+	function patchWeightParam(param: ParamFieldDef, value: boolean | number | undefined) {
 		const weight = d.weight ?? weightConfigFor(activeWeightKind as WeightConfig['kind']);
-		patchWeight({ ...weight, kind: weight.kind, [param.key]: value } as WeightConfig);
+		patchWeight({
+			...weight,
+			kind: weight.kind,
+			[param.key]: typeof value === 'number' ? value : undefined
+		} as WeightConfig);
 	}
 
 	function switchRule(kind: RuleKind) {
 		patchRule({
-			...paramSwitchPatch(ruleDef(kind), RULE_PARAM_KEYS),
+			...paramSwitchPatch(ruleDef(kind).params, RULE_PARAM_KEYS),
 			kind
 		} as Partial<ConnectionData['rule']>);
 	}
@@ -173,7 +175,7 @@
 
 		<ParamsGrid
 			defs={weightParams}
-			idPrefix="weight"
+			idPrefix={`weight-${id}`}
 			onchange={patchWeightParam}
 			values={(d.weight ?? {}) as Record<string, unknown>}
 		/>
@@ -207,10 +209,11 @@
 		{#if ruleParams.length > 0}
 			<ParamsGrid
 				defs={ruleParams}
-				idPrefix="rule"
+				idPrefix={`rule-${id}`}
 				onchange={(param, value) => {
-					if (value === undefined) return;
-					patchRule({ [param.key]: value } as Partial<ConnectionData['rule']>);
+					patchRule({
+						[param.key]: typeof value === 'number' ? value : undefined
+					} as Partial<ConnectionData['rule']>);
 				}}
 				values={(d.rule ?? {}) as Record<string, unknown>}
 			/>

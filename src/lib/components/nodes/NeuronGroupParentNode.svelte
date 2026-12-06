@@ -1,5 +1,5 @@
 <script lang="ts">
-	import type { GroupData } from '$lib/model/types';
+	import type { GroupData } from '$lib/snn/types';
 
 	import * as Card from '$lib/components/ui/card/index.js';
 	import { Handle, type NodeProps, NodeResizer, Position } from '@xyflow/svelte';

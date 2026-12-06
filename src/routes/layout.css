@@ -29,6 +29,10 @@
 	--chart-3: oklch(0.439 0 0);
 	--chart-4: oklch(0.371 0 0);
 	--chart-5: oklch(0.269 0 0);
+	--code-key: oklch(0.45 0.16 265);
+	--code-string: oklch(0.48 0.11 160);
+	--code-number: oklch(0.55 0.14 55);
+	--code-comment: oklch(0.6 0 0);
 	--radius: 0rem;
 	--sidebar: oklch(0.985 0 0);
 	--sidebar-foreground: oklch(0.145 0 0);
@@ -64,6 +68,10 @@
 	--chart-3: oklch(0.439 0 0);
 	--chart-4: oklch(0.371 0 0);
 	--chart-5: oklch(0.269 0 0);
+	--code-key: oklch(0.78 0.12 265);
+	--code-string: oklch(0.8 0.1 160);
+	--code-number: oklch(0.8 0.12 70);
+	--code-comment: oklch(0.6 0 0);
 	--sidebar: oklch(0.205 0 0);
 	--sidebar-foreground: oklch(0.985 0 0);
 	--sidebar-primary: oklch(0.488 0.243 264.376);

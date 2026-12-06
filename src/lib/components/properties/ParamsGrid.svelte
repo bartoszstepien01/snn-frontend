@@ -1,8 +1,9 @@
 <script lang="ts">
-	import type { ParamDef } from '$lib/model/schema';
+	import type { ParamFieldDef } from '$lib/snn/types';
 
 	import * as Field from '$lib/components/ui/field/index';
 	import { Input } from '$lib/components/ui/input/index';
+	import { validateParamValue } from '$lib/snn/params';
 
 	let {
 		defs,
@@ -10,41 +11,107 @@
 		onchange,
 		values
 	}: {
-		defs: ParamDef[];
+		defs: ParamFieldDef[];
 		idPrefix: string;
-		onchange: (param: ParamDef, value: number | undefined) => void;
+		onchange: (param: ParamFieldDef, value: boolean | number | undefined) => void;
 		values: Record<string, unknown>;
 	} = $props();
 
-	function onInput(param: ParamDef, raw: string) {
-		if (raw === '') {
-			if (param.default === null) onchange(param, undefined);
+	let badInputs = $state<Record<string, boolean>>({});
+
+	$effect(() => {
+		void defs;
+		void idPrefix;
+		badInputs = {};
+	});
+
+	function displayValue(key: string): number | string {
+		const value = values[key];
+		if (typeof value === 'number') {
+			return Number.isFinite(value) ? value : '';
+		}
+		return '';
+	}
+
+	function errorFor(param: ParamFieldDef): null | string {
+		if (badInputs[param.key]) return `${param.label} must be a valid number.`;
+		return validateParamValue(param, values[param.key]);
+	}
+
+	function onBlur(param: ParamFieldDef, e: FocusEvent & { currentTarget: HTMLInputElement }) {
+		if (e.currentTarget.validity.badInput) {
+			badInputs = { ...badInputs, [param.key]: true };
+			onchange(param, Number.NaN);
+		}
+	}
+
+	function onNumberInput(param: ParamFieldDef, e: Event & { currentTarget: HTMLInputElement }) {
+		const input = e.currentTarget;
+		if (input.validity.badInput) {
+			badInputs = { ...badInputs, [param.key]: true };
 			return;
 		}
-		const n = Number(raw);
+		if (badInputs[param.key]) {
+			const next = { ...badInputs };
+			delete next[param.key];
+			badInputs = next;
+		}
+		if (input.value === '') {
+			onchange(param, undefined);
+			return;
+		}
+		const n = Number(input.value);
 		if (Number.isFinite(n)) onchange(param, n);
 	}
 </script>
 
 <div class="grid grid-cols-2 gap-4">
 	{#each defs as param (param.key)}
-		<Field.Field>
-			<Field.Label for={`${idPrefix}-param-${param.key}`}>{param.label}</Field.Label>
-			<Input
-				id={`${idPrefix}-param-${param.key}`}
-				max={param.max}
-				min={param.min}
-				oninput={(e) => onInput(param, e.currentTarget.value)}
-				placeholder={param.default !== null && param.default !== undefined
-					? String(param.default)
-					: 'unset'}
-				step={param.step ?? 'any'}
-				type="number"
-				value={values[param.key] ?? ''}
-			/>
-			{#if param.description}
-				<Field.Description>{param.description}</Field.Description>
-			{/if}
-		</Field.Field>
+		{@const error = errorFor(param)}
+		{#if param.type === 'BOOLEAN'}
+			<Field.Field class="col-span-2" data-invalid={Boolean(error)}>
+				<div class="flex items-center gap-2">
+					<input
+						id={`${idPrefix}-param-${param.key}`}
+						checked={Boolean(values[param.key] ?? param.defaultValue ?? false)}
+						onchange={(e) => onchange(param, e.currentTarget.checked)}
+						type="checkbox"
+					/>
+					<Field.Label for={`${idPrefix}-param-${param.key}`}>
+						{param.label}
+						{#if param.required}<span class="text-destructive">*</span>{/if}
+					</Field.Label>
+				</div>
+				{#if param.description}
+					<Field.Description>{param.description}</Field.Description>
+				{/if}
+				<Field.Error errors={error ? [{ message: error }] : undefined} />
+			</Field.Field>
+		{:else}
+			<Field.Field data-invalid={Boolean(error)}>
+				<Field.Label for={`${idPrefix}-param-${param.key}`}>
+					{param.label}
+					{#if param.required}<span class="text-destructive">*</span>{/if}
+				</Field.Label>
+				<Input
+					id={`${idPrefix}-param-${param.key}`}
+					aria-invalid={Boolean(error)}
+					max={param.range?.max}
+					min={param.range?.min}
+					onblur={(e) => onBlur(param, e)}
+					oninput={(e) => onNumberInput(param, e)}
+					placeholder={param.defaultValue !== null && param.defaultValue !== undefined
+						? String(param.defaultValue)
+						: 'unset'}
+					step={param.step ?? 'any'}
+					type="number"
+					value={displayValue(param.key)}
+				/>
+				{#if param.description}
+					<Field.Description>{param.description}</Field.Description>
+				{/if}
+				<Field.Error errors={error ? [{ message: error }] : undefined} />
+			</Field.Field>
+		{/if}
 	{/each}
 </div>

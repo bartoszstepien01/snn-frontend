@@ -1,11 +1,12 @@
 <script lang="ts">
-	import type { NeuronsData } from '$lib/model/types';
+	import type { NeuronsData } from '$lib/snn/types';
 
 	import { Button } from '$lib/components/ui/button/index';
 	import * as Field from '$lib/components/ui/field/index';
 	import { Input } from '$lib/components/ui/input/index';
 	import * as Select from '$lib/components/ui/select/index';
-	import { listNeuronTypes } from '$lib/model/neuron-types.svelte';
+	import { readNameInput } from '$lib/snn/names';
+	import { listNeuronTypes } from '$lib/snn/settings.svelte';
 	import BrainCircuit from '@lucide/svelte/icons/brain-circuit';
 	import Plus from '@lucide/svelte/icons/plus';
 	import Trash2 from '@lucide/svelte/icons/trash-2';
@@ -63,15 +64,16 @@
 			<Field.Label for="name">Name</Field.Label>
 			<Input
 				id="name"
-				oninput={(evt) => {
-					patch({ name: evt.currentTarget.value });
-				}}
+				oninput={(evt) => patch({ name: readNameInput(evt) })}
+				pattern="[A-Za-z0-9_-]+"
 				placeholder="e.g., Cortical_Excitatory_L23"
+				title="Only letters, digits, _ and - are allowed"
 				type="text"
 				value={d.name}
 			/>
 			<Field.Description>
-				A unique label to identify this population within the network topology.
+				A unique label to identify this population within the network topology. Only letters,
+				digits, <code>_</code> and <code>-</code> are allowed.
 			</Field.Description>
 		</Field.Field>
 	</Field.Set>

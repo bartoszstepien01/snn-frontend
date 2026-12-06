@@ -1,14 +1,15 @@
 <script lang="ts">
-	import { resolve } from '$app/paths';
 	import * as ButtonGroup from '$lib/components/ui/button-group/index.js';
 	import { Button, buttonVariants } from '$lib/components/ui/button/index.js';
 	import { Label } from '$lib/components/ui/label/index.js';
 	import * as Resizable from '$lib/components/ui/resizable/index.js';
 	import { Slider } from '$lib/components/ui/slider/index.js';
+	import { activeBrain } from '$lib/config/active-brain.svelte';
 	import {
 		type AgentState,
 		type FoodState,
 		reloadSimulation,
+		saveConfig,
 		setSpeed,
 		type SimulationState,
 		startSimulation,
@@ -19,20 +20,17 @@
 	import SimulationCanvas from '$lib/simulation/SimulationCanvas.svelte';
 	import SpikeActivity from '$lib/simulation/SpikeActivity.svelte';
 	import { cn } from '$lib/utils.js';
+	import { yamlEditor } from '$lib/yaml/editor-state.svelte';
 	import Activity from '@lucide/svelte/icons/activity';
-	import ArrowLeft from '@lucide/svelte/icons/arrow-left';
 	import Brain from '@lucide/svelte/icons/brain';
 	import Clock from '@lucide/svelte/icons/clock';
 	import Compass from '@lucide/svelte/icons/compass';
-	import MoonIcon from '@lucide/svelte/icons/moon';
 	import Pause from '@lucide/svelte/icons/pause';
 	import Play from '@lucide/svelte/icons/play';
 	import RotateCcw from '@lucide/svelte/icons/rotate-ccw';
-	import SunIcon from '@lucide/svelte/icons/sun';
 	import Utensils from '@lucide/svelte/icons/utensils';
 	import Zap from '@lucide/svelte/icons/zap';
-	import { mode, toggleMode } from 'mode-watcher';
-	import { onDestroy } from 'svelte';
+	import { onDestroy, onMount } from 'svelte';
 	import { toast } from 'svelte-sonner';
 
 	let isRunning = $state(false);
@@ -41,6 +39,24 @@
 	let latestState = $state<null | SimulationState>(null);
 	let foodEatenCount = $state(0);
 	let connectionError = $state<null | string>(null);
+
+	/** PUT the opened brain's current graph so the backend simulates this config. */
+	let configSync: Promise<void> = Promise.resolve();
+
+	async function syncActiveBrain() {
+		const name = activeBrain.name;
+		if (!name) return;
+		try {
+			await saveConfig(name, yamlEditor.exportText(), true);
+		} catch (error) {
+			console.error('Failed to sync config with backend:', error);
+			toast.error(error instanceof Error ? error.message : `Could not apply network "${name}"`);
+		}
+	}
+
+	onMount(() => {
+		configSync = syncActiveBrain();
+	});
 
 	let lastSimTime = 0;
 	let prevFoods: FoodState[] = [];
@@ -106,6 +122,7 @@
 
 	async function handleStart() {
 		try {
+			await configSync;
 			isConnecting = true;
 			connectionError = null;
 			await startSimulation();
@@ -175,63 +192,8 @@
 	<title>Simulation — SynapStudio</title>
 </svelte:head>
 
-<div
-	class="flex h-screen w-screen flex-col overflow-hidden bg-background font-mono text-foreground"
->
-	<header
-		class="flex h-10 shrink-0 items-center justify-between border-b border-border bg-card/60 px-3"
-	>
-		<div class="flex items-center gap-3">
-			<a
-				class="inline-flex items-center gap-1.5 text-xs text-muted-foreground transition-colors hover:text-foreground"
-				href={resolve('/')}
-			>
-				<ArrowLeft class="size-3.5" />
-				<span>Editor</span>
-			</a>
-			<span class="text-border">/</span>
-			<div class="flex items-center gap-1.5 text-xs font-semibold">
-				<Brain class="size-3.5 text-muted-foreground" />
-				<span>SNN Simulation</span>
-			</div>
-		</div>
-
-		<div class="flex items-center gap-2">
-			<Button
-				class="text-muted-foreground hover:text-foreground"
-				onclick={toggleMode}
-				size="icon-xs"
-				title="Toggle theme mode"
-				variant="ghost"
-			>
-				{#if mode.current === 'dark'}
-					<SunIcon class="size-3.5" />
-				{:else}
-					<MoonIcon class="size-3.5" />
-				{/if}
-			</Button>
-
-			<div class="h-4 w-px bg-border"></div>
-
-			<div class="flex items-center gap-1.5 text-[11px] text-muted-foreground">
-				{#if connectionError}
-					<span class="size-1.5 bg-destructive"></span>
-					<span class="font-medium text-destructive">{connectionError}</span>
-				{:else if isConnecting}
-					<span class="size-1.5 animate-ping bg-amber-500"></span>
-					<span>Connecting…</span>
-				{:else if isRunning}
-					<span class="size-1.5 animate-pulse bg-emerald-500"></span>
-					<span class="font-medium text-foreground">Running</span>
-				{:else}
-					<span class="size-1.5 bg-muted-foreground/60"></span>
-					<span>Paused</span>
-				{/if}
-			</div>
-		</div>
-	</header>
-
-	<div class="flex-1 overflow-hidden">
+<div class="flex h-full w-full flex-col overflow-hidden bg-background font-mono text-foreground">
+	<div class="min-h-0 flex-1 overflow-hidden">
 		<Resizable.PaneGroup direction="horizontal">
 			<Resizable.Pane
 				class="h-full border-r border-border"

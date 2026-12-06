@@ -35,21 +35,77 @@ export interface SpikeSample {
 	simulationTimeMs: number;
 }
 
+export interface StrategiesResponse {
+	inputs: Record<string, StrategySchema>;
+	outputs: Record<string, StrategySchema>;
+	reactions: Record<string, StrategySchema>;
+}
+
+export interface StrategyParamSchema {
+	defaultValue?: boolean | null | number;
+	description?: string;
+	key: string;
+	name: string;
+	range?: {
+		max?: number;
+		maxInclusive?: boolean;
+		min?: number;
+		minInclusive?: boolean;
+	};
+	required: boolean;
+	type: 'BOOLEAN' | 'NUMBER';
+}
+
+export interface StrategySchema {
+	name: string;
+	params: StrategyParamSchema[];
+}
+
+export async function fetchStrategies(): Promise<StrategiesResponse> {
+	const response = await fetch(`${BASE_URL}/config/strategies`);
+	if (!response.ok) {
+		const message = await response.text().catch(() => '');
+		throw new Error(message || `Could not load strategies (HTTP ${response.status}).`);
+	}
+	return (await response.json()) as StrategiesResponse;
+}
+
+export async function listConfigs(): Promise<string[]> {
+	const response = await fetch(`${BASE_URL}/config/brains`);
+	if (!response.ok) {
+		throw new Error(`Could not list configs (HTTP ${response.status}).`);
+	}
+	return (await response.json()) as string[];
+}
+
+export async function readConfig(name: string): Promise<string> {
+	const response = await fetch(`${BASE_URL}/config/brains/${configPath(name)}`);
+	if (!response.ok) {
+		const message =
+			response.status === 404
+				? `No config named "${name}" was found.`
+				: await response.text().catch(() => '');
+		throw new Error(message || `Could not read config (HTTP ${response.status}).`);
+	}
+	return await response.text();
+}
+
 export async function reloadSimulation(): Promise<void> {
 	await fetch(`${BASE_URL}/reload`, { method: 'POST' });
 }
 
 export async function saveConfig(name: string, yaml: string, overwrite: boolean): Promise<void> {
-	const response = await fetch(`${BASE_URL}/config/brains/${encodeURIComponent(name)}`, {
+	const response = await fetch(`${BASE_URL}/config/brains/${configPath(name)}`, {
 		body: yaml,
 		headers: { 'Content-Type': 'text/plain' },
 		method: overwrite ? 'PUT' : 'POST'
 	});
 	if (!response.ok) {
+		const detail = await response.text().catch(() => '');
 		const message =
 			response.status === 409
-				? `A config named "${name}" already exists. Enable overwrite to replace it.`
-				: await response.text().catch(() => '');
+				? `A config named "${name}" already exists. Open it instead of creating a new one.`
+				: errorDetail(detail);
 		throw new Error(message || `Could not save config (HTTP ${response.status}).`);
 	}
 }
@@ -82,4 +138,30 @@ export function subscribeToStream(
 	}
 
 	return () => source.close();
+}
+
+/** Encode each path segment but keep slashes, matching the backend's `{*name}` mapping. */
+function configPath(name: string): string {
+	return name.split('/').map(encodeURIComponent).join('/');
+}
+
+/** Pull a readable message out of a backend error body. */
+function errorDetail(body: string): string {
+	const trimmed = body.trim();
+	if (!trimmed) return '';
+	try {
+		const json = JSON.parse(trimmed) as Record<string, unknown>;
+		for (const key of ['message', 'detail']) {
+			const value = json[key];
+			if (typeof value === 'string' && value.trim()) return value.trim();
+		}
+		return '';
+	} catch {
+		// Not JSON: strip markup and keep the text.
+	}
+	return trimmed
+		.replace(/<[^>]+>/g, ' ')
+		.replace(/\s+/g, ' ')
+		.trim()
+		.slice(0, 2000);
 }

@@ -1,8 +1,9 @@
 <script lang="ts">
-	import type { GroupData } from '$lib/model/types';
+	import type { GroupData } from '$lib/snn/types';
 
 	import * as Field from '$lib/components/ui/field/index';
 	import { Input } from '$lib/components/ui/input/index';
+	import { readNameInput } from '$lib/snn/names';
 	import Component from '@lucide/svelte/icons/component';
 
 	let {
@@ -33,14 +34,17 @@
 			<Field.Label for="name">Name</Field.Label>
 			<Input
 				id="name"
-				oninput={(evt) => {
-					onpatch(id, { name: evt.currentTarget.value });
-				}}
+				oninput={(evt) => onpatch(id, { name: readNameInput(evt) })}
+				pattern="[A-Za-z0-9_-]+"
 				placeholder="e.g., Cortical_Excitatory_L23"
+				title="Only letters, digits, _ and - are allowed"
 				type="text"
 				value={d.name}
 			/>
-			<Field.Description>A unique label to identify this neuron group.</Field.Description>
+			<Field.Description>
+				A unique label to identify this neuron group. Only letters, digits, <code>_</code> and
+				<code>-</code> are allowed.
+			</Field.Description>
 		</Field.Field>
 	</Field.Set>
 </Field.Group>

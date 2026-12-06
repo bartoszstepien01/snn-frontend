@@ -1,6 +1,10 @@
 <script lang="ts">
 	import './layout.css';
+	import { page } from '$app/state';
+	import AppHeader from '$lib/components/AppHeader.svelte';
+	import SaveConfigDialog from '$lib/components/SaveConfigDialog.svelte';
 	import { Toaster } from '$lib/components/ui/sonner/index.js';
+	import { saveState } from '$lib/config/save.svelte';
 	import { SvelteFlowProvider } from '@xyflow/svelte';
 	import { ModeWatcher } from 'mode-watcher';
 
@@ -9,6 +13,14 @@
 	import type { LayoutProps } from './$types';
 
 	let { children }: LayoutProps = $props();
+
+	const showHeader = $derived(page.url.pathname !== '/start');
+
+	// A save error only belongs to the page where it happened.
+	$effect(() => {
+		void page.url.pathname;
+		saveState.clearError();
+	});
 </script>
 
 <svelte:head>
@@ -16,7 +28,13 @@
 </svelte:head>
 
 <Toaster />
+<SaveConfigDialog />
 <ModeWatcher />
 <SvelteFlowProvider>
-	{@render children()}
+	<div class="flex h-dvh w-full flex-col overflow-hidden">
+		{#if showHeader}<AppHeader />{/if}
+		<main class="min-h-0 flex-1 overflow-hidden">
+			{@render children()}
+		</main>
+	</div>
 </SvelteFlowProvider>

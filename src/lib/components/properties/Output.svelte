@@ -1,16 +1,19 @@
 <script lang="ts">
-	import type { OutputData, OutputType } from '$lib/model/types';
+	import type { OutputData, ParamFieldDef } from '$lib/snn/types';
 
+	import { Button } from '$lib/components/ui/button/index';
 	import * as Field from '$lib/components/ui/field/index';
 	import { Input } from '$lib/components/ui/input/index';
 	import * as Select from '$lib/components/ui/select/index';
-	import { listNeuronTypes } from '$lib/model/neuron-types.svelte';
+	import { readNameInput } from '$lib/snn/names';
+	import { allParamKeys, paramSwitchPatch } from '$lib/snn/params';
+	import { listNeuronTypes } from '$lib/snn/settings.svelte';
 	import {
-		OUTPUT_PARAM_KEYS,
-		OUTPUT_TYPE_DEFS,
-		outputTypeDef,
-		paramSwitchPatch
-	} from '$lib/model/schema';
+		listOutputStrategies,
+		loadStrategies,
+		outputStrategyDef,
+		strategiesState
+	} from '$lib/snn/strategies.svelte';
 	import Cog from '@lucide/svelte/icons/cog';
 
 	import ParamsGrid from './ParamsGrid.svelte';
@@ -26,10 +29,19 @@
 	} = $props();
 
 	const d = $derived((data ?? {}) as OutputData);
-	const activeType = $derived(d.outputType ?? OUTPUT_TYPE_DEFS[0].id);
-	const paramDefs = $derived(outputTypeDef(activeType).params);
+	const strategies = $derived(listOutputStrategies());
+	const selectItems = $derived(strategies.map((s) => ({ label: s.name, value: s.id })));
+	const activeType = $derived(d.outputType ?? '');
+	const activeDef = $derived(outputStrategyDef(activeType));
+	const paramDefs = $derived(activeDef?.params ?? []);
+	const typeError = $derived.by(() => {
+		if (!strategiesState.loaded) return null;
+		if (!activeType) return 'Output type is required.';
+		if (!activeDef) return `Unknown output type "${activeType}".`;
+		return null;
+	});
 
-	function onParamChange(param: { key: string }, value: number | undefined) {
+	function onParamChange(param: ParamFieldDef, value: boolean | number | undefined) {
 		patch({ [param.key]: value } as Partial<OutputData>);
 	}
 
@@ -37,9 +49,10 @@
 		onpatch(id, next as Record<string, unknown>);
 	}
 
-	function switchType(next: OutputType) {
+	function switchType(next: string) {
+		const nextDef = outputStrategyDef(next);
 		patch({
-			...paramSwitchPatch(outputTypeDef(next), OUTPUT_PARAM_KEYS),
+			...paramSwitchPatch(nextDef?.params ?? [], allParamKeys(strategies)),
 			outputType: next
 		} as Partial<OutputData>);
 	}
@@ -60,14 +73,18 @@
 			<Field.Label for="name">Name</Field.Label>
 			<Input
 				id="name"
-				oninput={(evt) => {
-					patch({ name: evt.currentTarget.value });
-				}}
+				oninput={(evt) => patch({ name: readNameInput(evt) })}
+				pattern="[A-Za-z0-9_-]+"
 				placeholder="e.g., MotorControl"
+				title="Only letters, digits, _ and - are allowed"
 				type="text"
 				value={d.name}
 			/>
-			<Field.Description>A unique label to identify this output.</Field.Description>
+			<Field.Description>
+				A unique label to identify this output. Only letters, digits, <code>_</code> and
+				<code>-</code>
+				are allowed.
+			</Field.Description>
 		</Field.Field>
 	</Field.Set>
 
@@ -75,26 +92,31 @@
 
 	<Field.Set>
 		<div class="grid grid-cols-2 gap-4">
-			<Field.Field>
+			<Field.Field data-invalid={Boolean(typeError)}>
 				<Field.Label for="type">Output type</Field.Label>
 				<Select.Root
 					name="type"
+					disabled={strategiesState.loading && strategies.length === 0}
+					items={selectItems}
 					onValueChange={(val) => {
-						if (val) switchType(val as OutputType);
+						if (val) switchType(val);
 					}}
 					type="single"
 					value={activeType}
 				>
-					<Select.Trigger id="type">
-						<Select.Value placeholder="Select output type..." />
+					<Select.Trigger id="type" class="w-full" aria-invalid={Boolean(typeError)}>
+						<Select.Value
+							placeholder={strategiesState.loading ? 'Loading types…' : 'Select output type…'}
+						/>
 					</Select.Trigger>
 					<Select.Content>
-						{#each OUTPUT_TYPE_DEFS as typeDef (typeDef.id)}
-							<Select.Item value={typeDef.id}>{typeDef.id}</Select.Item>
+						{#each strategies as strategy (strategy.id)}
+							<Select.Item label={strategy.name} value={strategy.id}>{strategy.name}</Select.Item>
 						{/each}
 					</Select.Content>
 				</Select.Root>
 				<Field.Description>Determines how source-neuron spikes are interpreted.</Field.Description>
+				<Field.Error errors={typeError ? [{ message: typeError }] : undefined} />
 			</Field.Field>
 
 			<Field.Field>
@@ -107,7 +129,7 @@
 					type="single"
 					value={d.sourceType ?? 'all'}
 				>
-					<Select.Trigger id="source-type">
+					<Select.Trigger id="source-type" class="w-full">
 						<Select.Value placeholder="Observed neuron type..." />
 					</Select.Trigger>
 					<Select.Content>
@@ -129,10 +151,19 @@
 
 	<Field.Title>Params</Field.Title>
 
-	{#if paramDefs.length > 0}
+	{#if strategiesState.error && !strategiesState.loaded}
+		<div class="space-y-2 border border-destructive/50 bg-destructive/5 p-3 text-xs">
+			<p class="text-destructive">
+				Failed to load output strategy schemas: {strategiesState.error}
+			</p>
+			<Button onclick={() => loadStrategies(true)} size="sm" variant="outline">Retry</Button>
+		</div>
+	{:else if strategiesState.loading && !strategiesState.loaded}
+		<p class="text-sm text-muted-foreground">Loading parameters…</p>
+	{:else if paramDefs.length > 0}
 		<ParamsGrid
 			defs={paramDefs}
-			idPrefix="output"
+			idPrefix={`output-${id}`}
 			onchange={onParamChange}
 			values={d as Record<string, unknown>}
 		/>

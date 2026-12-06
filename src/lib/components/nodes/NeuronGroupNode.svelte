@@ -1,5 +1,5 @@
 <script lang="ts">
-	import type { NeuronsData } from '$lib/model/types';
+	import type { NeuronsData } from '$lib/snn/types';
 
 	import * as Card from '$lib/components/ui/card/index.js';
 	import BrainCircuit from '@lucide/svelte/icons/brain-circuit';

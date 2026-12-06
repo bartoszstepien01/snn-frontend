@@ -6,13 +6,14 @@ import type {
 	NeuronsData,
 	NeuronTypeParams,
 	OutputData
-} from '$lib/model/types';
+} from '$lib/snn/types';
 import type { Connection, Edge, Node } from '@xyflow/svelte';
 
-import { descendantIdsOf, isGroupNode } from '$lib/model/config';
-import { neuronTypes, removeNeuronType } from '$lib/model/neuron-types.svelte';
-import { defaultConnectionData, defaultNodeData, type NodeKind } from '$lib/model/node-defaults';
+import { neuronTypes, removeNeuronType } from '$lib/snn/settings.svelte';
 import { toast } from 'svelte-sonner';
+
+import { defaultConnectionData, defaultNodeData, type NodeKind } from './defaults';
+import { descendantIdsOf, isGroupNode } from './tree';
 
 const GROUP_PADDING = 40;
 const GROUP_HEADER = 60;
