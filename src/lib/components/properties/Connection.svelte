@@ -1,5 +1,11 @@
 <script lang="ts">
-	import type { ConnectionData, ParamFieldDef, RuleKind, WeightConfig } from '$lib/snn/types';
+	import type {
+		ConnectionData,
+		ParamFieldDef,
+		ParamValue,
+		RuleKind,
+		WeightConfig
+	} from '$lib/snn/types';
 
 	import * as Field from '$lib/components/ui/field/index';
 	import * as Select from '$lib/components/ui/select/index';
@@ -45,7 +51,7 @@
 		patch({ weight });
 	}
 
-	function patchWeightParam(param: ParamFieldDef, value: boolean | number | undefined) {
+	function patchWeightParam(param: ParamFieldDef, value: ParamValue | undefined) {
 		const weight = d.weight ?? weightConfigFor(activeWeightKind as WeightConfig['kind']);
 		patchWeight({
 			...weight,

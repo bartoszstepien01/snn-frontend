@@ -81,6 +81,10 @@
 	}
 </script>
 
+<svelte:head>
+	<title>Start — SynapStudio</title>
+</svelte:head>
+
 <div class="flex h-full items-center justify-center">
 	<Card.Root class="w-4xl">
 		<Card.Header class="ml-1">

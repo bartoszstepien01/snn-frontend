@@ -1,4 +1,4 @@
-import type { ParamFieldDef, ParamValidationError } from './types';
+import type { ParamFieldDef, ParamValidationError, ParamValue } from './types';
 
 export function allParamKeys(defs: { params: ParamFieldDef[] }[]): string[] {
 	return [...new Set(defs.flatMap((def) => def.params.map((p) => p.key)))];
@@ -7,12 +7,14 @@ export function allParamKeys(defs: { params: ParamFieldDef[] }[]): string[] {
 export function collectSetParams(
 	params: ParamFieldDef[],
 	data: Record<string, unknown>
-): Record<string, boolean | number> {
-	const result: Record<string, boolean | number> = {};
+): Record<string, ParamValue> {
+	const result: Record<string, ParamValue> = {};
 	for (const param of params) {
 		const value = data[param.key];
 		if (param.type === 'BOOLEAN') {
 			if (typeof value === 'boolean') result[param.key] = value;
+		} else if (param.type === 'ENUM') {
+			if (typeof value === 'string' && value.length > 0) result[param.key] = value;
 		} else if (typeof value === 'number' && Number.isFinite(value)) {
 			result[param.key] = value;
 		}
@@ -20,10 +22,14 @@ export function collectSetParams(
 	return result;
 }
 
-export function paramDefaults(params: ParamFieldDef[]): Record<string, boolean | number> {
-	const out: Record<string, boolean | number> = {};
+export function paramDefaults(params: ParamFieldDef[]): Record<string, ParamValue> {
+	const out: Record<string, ParamValue> = {};
 	for (const param of params) {
-		if (param.defaultValue !== undefined && param.defaultValue !== null) {
+		if (
+			param.defaultValue !== undefined &&
+			param.defaultValue !== null &&
+			param.defaultValue !== ''
+		) {
 			out[param.key] = param.defaultValue;
 		}
 	}
@@ -67,6 +73,16 @@ export function validateParamValue(param: ParamFieldDef, value: unknown): null |
 
 	if (param.type === 'BOOLEAN') {
 		return typeof value === 'boolean' ? null : `${param.label} must be true or false.`;
+	}
+
+	if (param.type === 'ENUM') {
+		if (typeof value !== 'string') {
+			return `${param.label} must be a valid option.`;
+		}
+		if (param.enumValues && param.enumValues.length > 0 && !param.enumValues.includes(value)) {
+			return `${param.label} must be one of: ${param.enumValues.join(', ')}.`;
+		}
+		return null;
 	}
 
 	if (typeof value !== 'number' || !Number.isFinite(value)) {

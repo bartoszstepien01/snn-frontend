@@ -93,6 +93,7 @@ function mapStrategies(record: Record<string, StrategySchema>): Record<string, S
 			params: (schema.params ?? []).map((param) => ({
 				defaultValue: param.defaultValue,
 				description: param.description,
+				enumValues: param.enumValues ?? undefined,
 				key: param.key,
 				label: param.name || param.key,
 				range: param.range,

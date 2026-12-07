@@ -1,5 +1,5 @@
 <script lang="ts">
-	import type { OutputData, ParamFieldDef } from '$lib/snn/types';
+	import type { OutputData, ParamFieldDef, ParamValue } from '$lib/snn/types';
 
 	import { Button } from '$lib/components/ui/button/index';
 	import * as Field from '$lib/components/ui/field/index';
@@ -41,7 +41,7 @@
 		return null;
 	});
 
-	function onParamChange(param: ParamFieldDef, value: boolean | number | undefined) {
+	function onParamChange(param: ParamFieldDef, value: ParamValue | undefined) {
 		patch({ [param.key]: value } as Partial<OutputData>);
 	}
 

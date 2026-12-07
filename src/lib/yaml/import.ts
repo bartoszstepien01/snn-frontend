@@ -1,4 +1,10 @@
-import type { ConnectionData, InputData, NeuronTypeParams, OutputData } from '$lib/snn/types';
+import type {
+	ConnectionData,
+	InputData,
+	NeuronTypeParams,
+	OutputData,
+	ParamValue
+} from '$lib/snn/types';
 import type { Edge, Node } from '@xyflow/svelte';
 
 import { defaultConnectionData } from '$lib/graph/defaults';
@@ -55,8 +61,10 @@ export function parseYamlConfig(text: string): ParseResult {
 						name: String(reaction.name ?? ''),
 						params: Object.fromEntries(
 							Object.entries(params).filter(
-								(entry): entry is [string, boolean | number] =>
-									typeof entry[1] === 'number' || typeof entry[1] === 'boolean'
+								(entry): entry is [string, ParamValue] =>
+									typeof entry[1] === 'number' ||
+									typeof entry[1] === 'boolean' ||
+									typeof entry[1] === 'string'
 							)
 						),
 						reaction_type: String(reaction.reaction_type ?? '')
@@ -225,7 +233,7 @@ export function parseYamlConfig(text: string): ParseResult {
 function copyParams(rawParams: unknown, target: Record<string, unknown>): void {
 	const params = (rawParams ?? {}) as YamlNode;
 	for (const [key, value] of Object.entries(params)) {
-		if (typeof value === 'number' || typeof value === 'boolean') {
+		if (typeof value === 'number' || typeof value === 'boolean' || typeof value === 'string') {
 			target[key] = value;
 		}
 	}

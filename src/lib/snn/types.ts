@@ -49,8 +49,9 @@ export type OutputData = {
 };
 
 export type ParamFieldDef = {
-	defaultValue?: boolean | null | number;
+	defaultValue?: null | ParamValue;
 	description?: string;
+	enumValues?: string[];
 	key: string;
 	label: string;
 	range?: ParamRange;
@@ -71,7 +72,9 @@ export type ParamValidationError = {
 	message: string;
 };
 
-export type ParamValueType = 'BOOLEAN' | 'NUMBER';
+export type ParamValue = boolean | number | string;
+
+export type ParamValueType = 'BOOLEAN' | 'ENUM' | 'NUMBER';
 
 export type PlasticityConfig = {
 	dopamine: { initial_baseline: number; tau_baseline_ms: number; tau_ms: number };
@@ -87,7 +90,7 @@ export type PlasticityConfig = {
 
 export type ReactionEntry = {
 	name: string;
-	params: Record<string, boolean | number>;
+	params: Record<string, ParamValue>;
 	reaction_type: string;
 };
 

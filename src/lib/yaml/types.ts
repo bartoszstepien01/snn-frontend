@@ -1,6 +1,7 @@
 import type {
 	NeuronEntry,
 	NeuronTypeParams,
+	ParamValue,
 	PlasticityConfig,
 	ReactionEntry
 } from '$lib/snn/types';
@@ -34,7 +35,7 @@ export type YamlGroup = {
 export type YamlInput = {
 	input_type: string;
 	name: string;
-	params: Record<string, boolean | number>;
+	params: Record<string, ParamValue>;
 	target_group: string;
 	target_type: string;
 };
@@ -42,7 +43,7 @@ export type YamlInput = {
 export type YamlOutput = {
 	name: string;
 	output_type: string;
-	params: Record<string, boolean | number>;
+	params: Record<string, ParamValue>;
 	source_group: string;
 	source_type: string;
 };

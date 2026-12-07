@@ -6,11 +6,11 @@
 	import { Slider } from '$lib/components/ui/slider/index.js';
 	import { activeBrain } from '$lib/config/active-brain.svelte';
 	import {
-		type AgentState,
-		type FoodState,
 		reloadSimulation,
 		saveConfig,
 		setSpeed,
+		type SimulationObjectKind,
+		type SimulationObjectState,
 		type SimulationState,
 		startSimulation,
 		stopSimulation,
@@ -28,6 +28,7 @@
 	import Pause from '@lucide/svelte/icons/pause';
 	import Play from '@lucide/svelte/icons/play';
 	import RotateCcw from '@lucide/svelte/icons/rotate-ccw';
+	import Skull from '@lucide/svelte/icons/skull';
 	import Utensils from '@lucide/svelte/icons/utensils';
 	import Zap from '@lucide/svelte/icons/zap';
 	import { onDestroy, onMount } from 'svelte';
@@ -37,7 +38,6 @@
 	let isConnecting = $state(false);
 	let speed = $state(1.0);
 	let latestState = $state<null | SimulationState>(null);
-	let foodEatenCount = $state(0);
 	let connectionError = $state<null | string>(null);
 
 	/** PUT the opened brain's current graph so the backend simulates this config. */
@@ -58,53 +58,33 @@
 		configSync = syncActiveBrain();
 	});
 
-	let lastSimTime = 0;
-	let prevFoods: FoodState[] = [];
-	let prevAgent: AgentState | null = null;
 	let unsubscribeStream: (() => void) | null = null;
+
+	const arenaFoodCount = $derived(
+		latestState ? objectsOfKind(latestState, 'FOOD').length : null
+	);
+	const arenaPoisonCount = $derived(
+		latestState ? objectsOfKind(latestState, 'POISON').length : null
+	);
+	const foodEatenCount = $derived(latestState?.eatenStats?.byKind?.FOOD ?? 0);
+	const poisonEatenCount = $derived(latestState?.eatenStats?.byKind?.POISON ?? 0);
+
+	function objectsOfKind(
+		state: SimulationState,
+		kind: SimulationObjectKind
+	): SimulationObjectState[] {
+		return (state.objects ?? []).filter((obj) => obj.kind === kind);
+	}
 
 	function handleNewState(state: SimulationState) {
 		connectionError = null;
 		isConnecting = false;
-
-		if (state.simulationTimeMs < lastSimTime - 50) {
-			foodEatenCount = 0;
-			prevFoods = [];
-			prevAgent = null;
-		}
-		lastSimTime = state.simulationTimeMs;
-
-		const backendFoodEaten = (state as unknown as { foodEatenCount?: number }).foodEatenCount;
-		if (typeof backendFoodEaten === 'number') {
-			foodEatenCount = backendFoodEaten;
-		} else if (prevFoods.length > 0 && prevAgent) {
-			const EAT_RADIUS = 30.0;
-			for (const pf of prevFoods) {
-				const dx = wrapDelta(pf.x - prevAgent.x, 1000);
-				const dy = wrapDelta(pf.y - prevAgent.y, 800);
-				if (dx * dx + dy * dy <= EAT_RADIUS * EAT_RADIUS) {
-					const stillExists = state.food.some(
-						(cf) => Math.abs(cf.x - pf.x) < 0.1 && Math.abs(cf.y - pf.y) < 0.1
-					);
-					if (!stillExists) {
-						foodEatenCount++;
-					}
-				}
-			}
-		}
-
-		prevFoods = state.food ? [...state.food] : [];
-		prevAgent = state.agent ? { ...state.agent } : null;
 		latestState = state;
 	}
 
 	async function handleReset() {
 		try {
 			await reloadSimulation();
-			foodEatenCount = 0;
-			lastSimTime = 0;
-			prevFoods = [];
-			prevAgent = null;
 			latestState = null;
 			toast.success('Simulation reloaded');
 		} catch (err) {
@@ -172,14 +152,6 @@
 		}
 	}
 
-	function wrapDelta(delta: number, size: number): number {
-		if (size <= 0) return delta;
-		const half = size * 0.5;
-		let rem = (delta + half) % size;
-		if (rem < 0) rem += size;
-		return rem - half;
-	}
-
 	onDestroy(() => {
 		if (unsubscribeStream) {
 			unsubscribeStream();
@@ -224,7 +196,22 @@
 									{foodEatenCount}
 								</span>
 								<span class="text-[10px] text-muted-foreground">
-									/ {latestState?.food?.length ?? 20} on arena
+									/ {arenaFoodCount ?? '—'} on arena
+								</span>
+							</div>
+						</div>
+
+						<div class="rounded-none border border-border bg-card p-2.5">
+							<div class="flex items-center justify-between text-muted-foreground">
+								<span class="text-[10px] tracking-wider uppercase">Poison Eaten</span>
+								<Skull class="size-3 text-destructive" />
+							</div>
+							<div class="mt-1 flex items-baseline gap-1.5">
+								<span class="text-xl font-bold text-foreground">
+									{poisonEatenCount}
+								</span>
+								<span class="text-[10px] text-muted-foreground">
+									/ {arenaPoisonCount ?? '—'} on arena
 								</span>
 							</div>
 						</div>
@@ -244,24 +231,6 @@
 
 						<div class="rounded-none border border-border bg-card p-2.5">
 							<div class="flex items-center justify-between text-muted-foreground">
-								<span class="text-[10px] tracking-wider uppercase">Position</span>
-								<Compass class="size-3" />
-							</div>
-							<div
-								class="mt-1 flex items-center justify-between text-[11px] font-medium text-foreground"
-							>
-								<span>X: {latestState?.agent ? Math.round(latestState.agent.x) : '—'}</span>
-								<span>Y: {latestState?.agent ? Math.round(latestState.agent.y) : '—'}</span>
-							</div>
-							<div class="mt-0.5 text-[10px] text-muted-foreground">
-								Angle: {latestState?.agent
-									? (((latestState.agent.angle * 180) / Math.PI) % 360).toFixed(0) + '°'
-									: '—'}
-							</div>
-						</div>
-
-						<div class="rounded-none border border-border bg-card p-2.5">
-							<div class="flex items-center justify-between text-muted-foreground">
 								<span class="text-[10px] tracking-wider uppercase">Firing Rate</span>
 								<Zap class="size-3" />
 							</div>
@@ -270,6 +239,24 @@
 									{latestState?.snnDiagnostics?.meanFiringRateHz?.toFixed(1) ?? '0.0'}
 								</span>
 								<span class="text-[10px] text-muted-foreground">Hz</span>
+							</div>
+						</div>
+
+						<div class="col-span-2 rounded-none border border-border bg-card p-2.5">
+							<div class="flex items-center justify-between text-muted-foreground">
+								<span class="text-[10px] tracking-wider uppercase">Position</span>
+								<Compass class="size-3" />
+							</div>
+							<div
+								class="mt-1 flex items-center justify-between text-[11px] font-medium text-foreground"
+							>
+								<span>X: {latestState?.agent ? Math.round(latestState.agent.x) : '—'}</span>
+								<span>Y: {latestState?.agent ? Math.round(latestState.agent.y) : '—'}</span>
+								<span class="text-muted-foreground">
+									Angle: {latestState?.agent
+										? (((latestState.agent.angle * 180) / Math.PI) % 360).toFixed(0) + '°'
+										: '—'}
+								</span>
 							</div>
 						</div>
 					</div>

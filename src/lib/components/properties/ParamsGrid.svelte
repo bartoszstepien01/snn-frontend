@@ -1,8 +1,9 @@
 <script lang="ts">
-	import type { ParamFieldDef } from '$lib/snn/types';
+	import type { ParamFieldDef, ParamValue } from '$lib/snn/types';
 
 	import * as Field from '$lib/components/ui/field/index';
 	import { Input } from '$lib/components/ui/input/index';
+	import * as Select from '$lib/components/ui/select/index';
 	import { validateParamValue } from '$lib/snn/params';
 
 	let {
@@ -13,7 +14,7 @@
 	}: {
 		defs: ParamFieldDef[];
 		idPrefix: string;
-		onchange: (param: ParamFieldDef, value: boolean | number | undefined) => void;
+		onchange: (param: ParamFieldDef, value: ParamValue | undefined) => void;
 		values: Record<string, unknown>;
 	} = $props();
 
@@ -82,6 +83,47 @@
 						{#if param.required}<span class="text-destructive">*</span>{/if}
 					</Field.Label>
 				</div>
+				{#if param.description}
+					<Field.Description>{param.description}</Field.Description>
+				{/if}
+				<Field.Error errors={error ? [{ message: error }] : undefined} />
+			</Field.Field>
+		{:else if param.type === 'ENUM'}
+			{@const enumOptions = param.enumValues ?? []}
+			{@const enumItems = enumOptions.map((option) => ({ label: option, value: option }))}
+			{@const currentValue =
+				typeof values[param.key] === 'string' ? (values[param.key] as string) : ''}
+			<Field.Field data-invalid={Boolean(error)}>
+				<Field.Label for={`${idPrefix}-param-${param.key}`}>
+					{param.label}
+					{#if param.required}<span class="text-destructive">*</span>{/if}
+				</Field.Label>
+				<Select.Root
+					disabled={enumOptions.length === 0}
+					items={enumItems}
+					onValueChange={(val) => {
+						if (val) onchange(param, val);
+					}}
+					type="single"
+					value={currentValue}
+				>
+					<Select.Trigger
+						id={`${idPrefix}-param-${param.key}`}
+						class="w-full"
+						aria-invalid={Boolean(error)}
+					>
+						<Select.Value
+							placeholder={typeof param.defaultValue === 'string'
+								? param.defaultValue
+								: 'Select option…'}
+						/>
+					</Select.Trigger>
+					<Select.Content>
+						{#each enumOptions as option (option)}
+							<Select.Item label={option} value={option}>{option}</Select.Item>
+						{/each}
+					</Select.Content>
+				</Select.Root>
 				{#if param.description}
 					<Field.Description>{param.description}</Field.Description>
 				{/if}

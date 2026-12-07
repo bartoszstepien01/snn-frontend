@@ -1,10 +1,10 @@
 <script lang="ts">
-	import type { SimulationState } from '$lib/simulation/api.js';
+	import type { SimulationObjectState, SimulationState } from '$lib/simulation/api.js';
 
 	import { mode } from 'mode-watcher';
 
-	const WORLD_W = 1000;
-	const WORLD_H = 800;
+	const DEFAULT_WORLD_W = 1000;
+	const DEFAULT_WORLD_H = 800;
 
 	let { simulationState }: { simulationState: null | SimulationState } = $props();
 
@@ -52,9 +52,12 @@
 		ctx.fillStyle = isDark ? '#0c0c0c' : '#f5f5f5';
 		ctx.fillRect(0, 0, cw, ch);
 
-		const scale = Math.min(cw / WORLD_W, ch / WORLD_H);
-		const viewW = WORLD_W * scale;
-		const viewH = WORLD_H * scale;
+		const worldW = simulationState?.worldWidth ?? DEFAULT_WORLD_W;
+		const worldH = simulationState?.worldHeight ?? DEFAULT_WORLD_H;
+
+		const scale = Math.min(cw / worldW, ch / worldH);
+		const viewW = worldW * scale;
+		const viewH = worldH * scale;
 		const offsetX = (cw - viewW) / 2;
 		const offsetY = (ch - viewH) / 2;
 
@@ -97,17 +100,23 @@
 		ctx.rect(offsetX, offsetY, viewW, viewH);
 		ctx.clip();
 
-		if (simulationState.food) {
-			for (const food of simulationState.food) {
-				forToroidalCopies(food.x, food.y, offsetX, offsetY, scale, (px, py) => {
-					drawFood(ctx, px, py, scale);
-				});
-			}
+		const objects = simulationState.objects ?? [];
+		for (const obj of objects) {
+			if (obj.kind === 'CONTAINER') continue;
+			forToroidalCopies(obj.x, obj.y, worldW, worldH, offsetX, offsetY, scale, (px, py) => {
+				drawObject(ctx, obj, px, py, scale);
+			});
+		}
+		for (const obj of objects) {
+			if (obj.kind !== 'CONTAINER') continue;
+			forToroidalCopies(obj.x, obj.y, worldW, worldH, offsetX, offsetY, scale, (px, py) => {
+				drawObject(ctx, obj, px, py, scale);
+			});
 		}
 
 		if (simulationState.agent) {
 			const a = simulationState.agent;
-			forToroidalCopies(a.x, a.y, offsetX, offsetY, scale, (px, py) => {
+			forToroidalCopies(a.x, a.y, worldW, worldH, offsetX, offsetY, scale, (px, py) => {
 				drawAgent(ctx, px, py, a.angle, scale);
 			});
 		}
@@ -203,25 +212,165 @@
 		ctx.restore();
 	}
 
-	function drawFood(ctx: CanvasRenderingContext2D, px: number, py: number, scale: number) {
-		const r = Math.max(2.5, 5 * scale);
-		ctx.save();
-		ctx.fillStyle = isDark ? '#10b981' : '#059669';
+	function drawCircleShell(
+		ctx: CanvasRenderingContext2D,
+		px: number,
+		py: number,
+		r: number,
+		scale: number,
+		fillStyle: string,
+		strokeStyle: string,
+		dashed: boolean
+	) {
+		ctx.fillStyle = fillStyle;
 		ctx.beginPath();
 		ctx.arc(px, py, r, 0, Math.PI * 2);
 		ctx.fill();
 
-		ctx.strokeStyle = isDark ? 'rgba(16, 185, 129, 0.3)' : 'rgba(5, 150, 105, 0.25)';
-		ctx.lineWidth = 1.5 * scale;
+		ctx.strokeStyle = strokeStyle;
+		ctx.lineWidth = Math.max(1, 1.5 * scale);
+		ctx.setLineDash(dashed ? [3 * scale, 3 * scale] : []);
 		ctx.beginPath();
-		ctx.arc(px, py, r + 2 * scale, 0, Math.PI * 2);
+		ctx.arc(px, py, r, 0, Math.PI * 2);
 		ctx.stroke();
+		ctx.setLineDash([]);
+	}
+
+	function drawContainer(
+		ctx: CanvasRenderingContext2D,
+		px: number,
+		py: number,
+		r: number,
+		scale: number,
+		hidden: boolean
+	) {
+		ctx.fillStyle = isDark ? 'rgba(56, 189, 248, 0.08)' : 'rgba(2, 132, 199, 0.07)';
+		ctx.beginPath();
+		ctx.arc(px, py, r, 0, Math.PI * 2);
+		ctx.fill();
+
+		ctx.strokeStyle = isDark ? 'rgba(56, 189, 248, 0.75)' : 'rgba(2, 132, 199, 0.75)';
+		ctx.lineWidth = Math.max(1.25, 1.75 * scale);
+		ctx.setLineDash([6 * scale, 4 * scale]);
+		ctx.beginPath();
+		ctx.arc(px, py, r, 0, Math.PI * 2);
+		ctx.stroke();
+		ctx.setLineDash([]);
+
+		if (!hidden) {
+			ctx.strokeStyle = isDark ? 'rgba(56, 189, 248, 0.25)' : 'rgba(2, 132, 199, 0.25)';
+			ctx.lineWidth = Math.max(0.75, 1 * scale);
+			ctx.beginPath();
+			ctx.arc(px, py, Math.max(1, r - 3 * scale), 0, Math.PI * 2);
+			ctx.stroke();
+		}
+	}
+
+	function drawFood(
+		ctx: CanvasRenderingContext2D,
+		px: number,
+		py: number,
+		r: number,
+		scale: number,
+		hidden: boolean
+	) {
+		drawCircleShell(
+			ctx,
+			px,
+			py,
+			r,
+			scale,
+			isDark ? 'rgba(16, 185, 129, 0.18)' : 'rgba(5, 150, 105, 0.15)',
+			isDark ? 'rgba(16, 185, 129, 0.7)' : 'rgba(5, 150, 105, 0.7)',
+			hidden
+		);
+
+		ctx.fillStyle = isDark ? '#10b981' : '#059669';
+		ctx.beginPath();
+		ctx.arc(px, py, Math.max(2.5, Math.min(r * 0.26, 5.5 * scale)), 0, Math.PI * 2);
+		ctx.fill();
+	}
+
+	function drawObject(
+		ctx: CanvasRenderingContext2D,
+		obj: SimulationObjectState,
+		px: number,
+		py: number,
+		scale: number
+	) {
+		const r = Math.max(3, (obj.radius > 0 ? obj.radius : 15) * scale);
+		const hidden = obj.visible === false;
+		ctx.save();
+		if (hidden) {
+			ctx.globalAlpha = 0.45;
+		}
+		if (obj.kind === 'FOOD') {
+			drawFood(ctx, px, py, r, scale, hidden);
+		} else if (obj.kind === 'POISON') {
+			drawPoison(ctx, px, py, r, scale, hidden);
+		} else if (obj.kind === 'CONTAINER') {
+			drawContainer(ctx, px, py, r, scale, hidden);
+		} else {
+			drawUnknownObject(ctx, px, py, r, scale);
+		}
 		ctx.restore();
+	}
+
+	function drawPoison(
+		ctx: CanvasRenderingContext2D,
+		px: number,
+		py: number,
+		r: number,
+		scale: number,
+		hidden: boolean
+	) {
+		drawCircleShell(
+			ctx,
+			px,
+			py,
+			r,
+			scale,
+			isDark ? 'rgba(239, 68, 68, 0.18)' : 'rgba(220, 38, 38, 0.14)',
+			isDark ? 'rgba(248, 113, 113, 0.75)' : 'rgba(220, 38, 38, 0.75)',
+			hidden
+		);
+
+		const arm = Math.max(3, Math.min(r * 0.25, 5.5 * scale));
+		ctx.strokeStyle = isDark ? '#f87171' : '#dc2626';
+		ctx.lineWidth = Math.max(1.25, 1.75 * scale);
+		ctx.lineCap = 'round';
+		ctx.beginPath();
+		ctx.moveTo(px - arm, py - arm);
+		ctx.lineTo(px + arm, py + arm);
+		ctx.moveTo(px + arm, py - arm);
+		ctx.lineTo(px - arm, py + arm);
+		ctx.stroke();
+	}
+
+	function drawUnknownObject(
+		ctx: CanvasRenderingContext2D,
+		px: number,
+		py: number,
+		r: number,
+		scale: number
+	) {
+		drawCircleShell(
+			ctx,
+			px,
+			py,
+			r,
+			scale,
+			isDark ? 'rgba(168, 85, 247, 0.16)' : 'rgba(147, 51, 234, 0.14)',
+			isDark ? 'rgba(192, 132, 252, 0.75)' : 'rgba(147, 51, 234, 0.75)',
+			true
+		);
 	}
 
 	function forToroidalCopies(
 		wx: number,
 		wy: number,
+		worldW: number,
+		worldH: number,
 		offsetX: number,
 		offsetY: number,
 		scale: number,
@@ -230,14 +379,14 @@
 		const offsets = [-1, 0, 1];
 		for (const dx of offsets) {
 			for (const dy of offsets) {
-				const px = offsetX + (wx + dx * WORLD_W) * scale;
-				const py = offsetY + (wy + dy * WORLD_H) * scale;
+				const px = offsetX + (wx + dx * worldW) * scale;
+				const py = offsetY + (wy + dy * worldH) * scale;
 				const margin = 260 * scale;
 				if (
 					px >= offsetX - margin &&
-					px <= offsetX + WORLD_W * scale + margin &&
+					px <= offsetX + worldW * scale + margin &&
 					py >= offsetY - margin &&
-					py <= offsetY + WORLD_H * scale + margin
+					py <= offsetY + worldH * scale + margin
 				) {
 					fn(px, py);
 				}
@@ -248,4 +397,36 @@
 
 <div bind:this={container} class="relative h-full w-full overflow-hidden">
 	<canvas bind:this={canvas} class="block h-full w-full"></canvas>
+	<div
+		class="pointer-events-none absolute top-3 right-3 z-10 flex items-center gap-3 border border-border bg-background/85 px-2.5 py-1.5 text-[10px] text-muted-foreground backdrop-blur-sm"
+	>
+		<span class="flex items-center gap-1.5">
+			<span
+				class="inline-flex size-3 items-center justify-center rounded-full border border-emerald-500/80 bg-emerald-500/20"
+			>
+				<span class="size-1.5 rounded-full bg-emerald-500"></span>
+			</span>
+			Food
+		</span>
+		<span class="flex items-center gap-1.5">
+			<span
+				class="inline-flex size-3 items-center justify-center rounded-full border border-red-500/80 bg-red-500/20 text-[8px] leading-none font-bold text-red-500"
+			>
+				×
+			</span>
+			Poison
+		</span>
+		<span class="flex items-center gap-1.5">
+			<span
+				class="inline-block size-3 rounded-full border border-dashed border-sky-400/90 bg-sky-400/10"
+			></span>
+			Container
+		</span>
+		<span class="flex items-center gap-1.5 opacity-60">
+			<span
+				class="inline-block size-3 rounded-full border border-dashed border-emerald-500/70 bg-emerald-500/15"
+			></span>
+			Hidden
+		</span>
+	</div>
 </div>

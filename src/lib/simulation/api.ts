@@ -6,16 +6,29 @@ export interface AgentState {
 	y: number;
 }
 
-export interface FoodState {
+export interface EatenStats {
+	byKind: Partial<Record<SimulationObjectKind, number>>;
+	total: number;
+}
+
+export type SimulationObjectKind = 'CONTAINER' | 'FOOD' | 'POISON' | (string & {});
+
+export interface SimulationObjectState {
+	kind: SimulationObjectKind;
+	radius: number;
+	visible: boolean;
 	x: number;
 	y: number;
 }
 
 export interface SimulationState {
 	agent: AgentState;
-	food: FoodState[];
+	eatenStats?: EatenStats;
+	objects?: SimulationObjectState[];
 	simulationTimeMs: number;
 	snnDiagnostics: SnnDiagnosticState;
+	worldHeight?: number;
+	worldWidth?: number;
 }
 
 export interface SnnDiagnosticState {
@@ -42,8 +55,9 @@ export interface StrategiesResponse {
 }
 
 export interface StrategyParamSchema {
-	defaultValue?: boolean | null | number;
+	defaultValue?: boolean | null | number | string;
 	description?: string;
+	enumValues?: null | string[];
 	key: string;
 	name: string;
 	range?: {
@@ -53,7 +67,7 @@ export interface StrategyParamSchema {
 		minInclusive?: boolean;
 	};
 	required: boolean;
-	type: 'BOOLEAN' | 'NUMBER';
+	type: 'BOOLEAN' | 'ENUM' | 'NUMBER';
 }
 
 export interface StrategySchema {

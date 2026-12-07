@@ -117,6 +117,10 @@
 	}
 </script>
 
+<svelte:head>
+	<title>Graph Editor — SynapStudio</title>
+</svelte:head>
+
 <div class="flex h-full flex-col">
 	{#if strategiesState.error && !strategiesState.loaded}
 		<div
