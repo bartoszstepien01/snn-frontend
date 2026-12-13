@@ -274,12 +274,12 @@
 									Level: {latestState?.snnDiagnostics?.dopamineLevel?.toFixed(4) ?? '0.0000'}
 								</span>
 								<span class="text-muted-foreground">
-									Base: {latestState?.snnDiagnostics?.dopamineBaseLevel?.toFixed(4) ?? '0.0000'}
+									Base: {latestState?.snnDiagnostics?.dopamineBaseline?.toFixed(4) ?? '0.0000'}
 								</span>
 							</div>
 						</div>
 						<DopamineChart
-							dopamineBaseLevel={latestState?.snnDiagnostics?.dopamineBaseLevel ?? 0}
+							dopamineBaseLevel={latestState?.snnDiagnostics?.dopamineBaseline ?? 0}
 							dopamineLevel={latestState?.snnDiagnostics?.dopamineLevel ?? 0}
 						/>
 					</div>

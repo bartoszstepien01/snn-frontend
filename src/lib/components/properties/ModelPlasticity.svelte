@@ -6,6 +6,7 @@
 	import * as Select from '$lib/components/ui/select';
 	import {
 		allParamKeys,
+		enumOption,
 		paramDefaults,
 		paramSwitchPatch,
 		validateParamValue
@@ -13,25 +14,40 @@
 	import { plasticity, reactions } from '$lib/snn/settings.svelte';
 	import {
 		defaultReactionType,
+		listPlasticityRules,
 		listReactionStrategies,
+		plasticityRuleDef,
 		reactionStrategyDef,
 		strategiesState
 	} from '$lib/snn/strategies.svelte';
+	import { validatePlasticity } from '$lib/snn/validation';
 	import X from '@lucide/svelte/icons/x';
 
-	const stdpFields = [
-		['tau_plus_ms', 'Presynaptic trace (ms)'],
-		['tau_minus_ms', 'Postsynaptic trace (ms)'],
-		['a_plus', 'Potentiation amplitude'],
-		['a_minus', 'Depression amplitude'],
-		['tau_eligibility_ms', 'Eligibility trace (ms)'],
-		['max_weight', 'Maximum weight']
-	] as const;
-	const dopamineFields = [
-		['tau_ms', 'Dopamine decay (ms)'],
-		['tau_baseline_ms', 'Baseline decay (ms)'],
-		['initial_baseline', 'Initial baseline']
-	] as const;
+	import ParamsGrid from './ParamsGrid.svelte';
+
+	const plasticityRules = $derived(listPlasticityRules());
+	const ruleSelectItems = $derived(
+		plasticityRules.map((rule) => ({ label: rule.name, value: rule.id }))
+	);
+	const ruleParamDefs = $derived(
+		plasticityRuleDef(plasticity.rule)?.params ?? paramDefsFromValues(plasticity.params)
+	);
+	const ruleError = $derived(
+		validatePlasticity(plasticity).find((err) => err.key === 'rule')?.message ?? null
+	);
+
+	function onRuleParamChange(param: ParamFieldDef, value: ParamValue | undefined) {
+		if (value === undefined) delete plasticity.params[param.key];
+		else plasticity.params[param.key] = value;
+	}
+
+	function switchRule(nextRule: string) {
+		const keys = new Set(plasticityRuleDef(nextRule)?.params.map((param) => param.key));
+		plasticity.params = Object.fromEntries(
+			Object.entries(plasticity.params).filter(([key]) => keys.has(key))
+		);
+		plasticity.rule = nextRule;
+	}
 
 	const reactionStrategies = $derived(listReactionStrategies());
 	const reactionSelectItems = $derived(
@@ -41,7 +57,7 @@
 	let badReactionInputs = $state<Record<string, boolean>>({});
 
 	function addReaction() {
-		const reactionType = defaultReactionType() || 'FOOD_REWARD';
+		const reactionType = defaultReactionType();
 		const def = reactionStrategyDef(reactionType);
 		const base = def?.name.replaceAll(/\s+/g, '') || 'Reaction';
 		let name = base;
@@ -62,12 +78,7 @@
 		const reaction = reactions[index];
 		const def = reactionStrategyDef(reaction.reaction_type);
 		if (def) return def.params;
-		return Object.entries(reaction.params).map(([key, val]) => ({
-			key,
-			label: key,
-			required: false,
-			type: typeof val === 'boolean' ? 'BOOLEAN' : typeof val === 'string' ? 'ENUM' : 'NUMBER'
-		}));
+		return paramDefsFromValues(reaction.params);
 	}
 
 	function onReactionBlur(
@@ -106,6 +117,15 @@
 		if (Number.isFinite(n)) reactions[index].params[param.key] = n;
 	}
 
+	function paramDefsFromValues(params: Record<string, ParamValue>): ParamFieldDef[] {
+		return Object.entries(params).map(([key, val]) => ({
+			key,
+			label: key,
+			required: false,
+			type: typeof val === 'boolean' ? 'BOOLEAN' : typeof val === 'string' ? 'ENUM' : 'NUMBER'
+		}));
+	}
+
 	function reactionParamError(index: number, param: ParamFieldDef): null | string {
 		if (badReactionInputs[badKey(index, param.key)]) {
 			return `${param.label} must be a valid number.`;
@@ -135,38 +155,39 @@
 </script>
 
 <section>
-	<h3 class="text-sm font-semibold">Plasticity · STDP</h3>
-	<div class="mt-3 grid grid-cols-2 gap-2">
-		{#each stdpFields as [key, label] (key)}
-			<Field.Field>
-				<Field.Label class="text-[11px]" for={`plasticity-${key}`}>{label}</Field.Label>
-				<Input
-					id={`plasticity-${key}`}
-					class="h-7 text-xs"
-					step="any"
-					type="number"
-					bind:value={plasticity.stdp[key]}
-				/>
-			</Field.Field>
-		{/each}
-	</div>
-</section>
-
-<section>
-	<h3 class="text-sm font-semibold">Plasticity · Dopamine</h3>
-	<div class="mt-3 grid grid-cols-2 gap-2">
-		{#each dopamineFields as [key, label] (key)}
-			<Field.Field>
-				<Field.Label class="text-[11px]" for={`dopamine-${key}`}>{label}</Field.Label>
-				<Input
-					id={`dopamine-${key}`}
-					class="h-7 text-xs"
-					step="any"
-					type="number"
-					bind:value={plasticity.dopamine[key]}
-				/>
-			</Field.Field>
-		{/each}
+	<h3 class="text-sm font-semibold">Plasticity</h3>
+	<div class="mt-3 space-y-3">
+		<Field.Field data-invalid={Boolean(ruleError)}>
+			<Field.Label class="text-[11px]" for="plasticity-rule">Rule</Field.Label>
+			<Select.Root
+				items={ruleSelectItems}
+				onValueChange={(value) => {
+					if (value) switchRule(value);
+				}}
+				type="single"
+				value={plasticity.rule}
+			>
+				<Select.Trigger
+					id="plasticity-rule"
+					class="h-7 w-full text-xs"
+					aria-invalid={Boolean(ruleError)}
+				>
+					<Select.Value placeholder="Select plasticity rule" />
+				</Select.Trigger>
+				<Select.Content>
+					{#each plasticityRules as rule (rule.id)}
+						<Select.Item label={rule.name} value={rule.id}>{rule.name}</Select.Item>
+					{/each}
+				</Select.Content>
+			</Select.Root>
+			<Field.Error errors={ruleError ? [{ message: ruleError }] : undefined} />
+		</Field.Field>
+		<ParamsGrid
+			defs={ruleParamDefs}
+			idPrefix="plasticity"
+			onchange={onRuleParamChange}
+			values={plasticity.params}
+		/>
 	</div>
 </section>
 
@@ -175,7 +196,7 @@
 		<h3 class="text-sm font-semibold">Reactions</h3>
 		<button
 			class="border px-2 py-1 text-xs hover:bg-muted disabled:cursor-not-allowed disabled:opacity-50"
-			disabled={strategiesState.loaded && reactionStrategies.length === 0}
+			disabled={!strategiesState.loaded || reactionStrategies.length === 0}
 			onclick={addReaction}
 			type="button"
 		>
@@ -258,10 +279,10 @@
 								disabled={enumOptions.length === 0}
 								items={enumItems}
 								onValueChange={(value) => {
-									if (value) reaction.params[param.key] = value;
+									if (value) reaction.params[param.key] = value.toLowerCase();
 								}}
 								type="single"
-								value={typeof currentVal === 'string' ? currentVal : ''}
+								value={enumOption(param, currentVal) ?? ''}
 							>
 								<Select.Trigger
 									id={`reaction-${index}-${param.key}`}

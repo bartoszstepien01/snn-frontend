@@ -3,13 +3,14 @@ import type {
 	InputData,
 	NeuronTypeParams,
 	OutputData,
-	ParamValue
+	ParamValue,
+	PlasticityConfig
 } from '$lib/snn/types';
 import type { Edge, Node } from '@xyflow/svelte';
 
 import { defaultConnectionData } from '$lib/graph/defaults';
 import { RULE_KIND_DEFS } from '$lib/snn/connections';
-import { DEFAULT_PLASTICITY, setConfigSections, setNeuronTypes } from '$lib/snn/settings.svelte';
+import { setConfigSections, setNeuronTypes } from '$lib/snn/settings.svelte';
 import { inputStrategyDef, outputStrategyDef, strategiesState } from '$lib/snn/strategies.svelte';
 import { parse } from 'yaml';
 
@@ -32,22 +33,11 @@ export function parseYamlConfig(text: string): ParseResult {
 	}
 	const root = doc as YamlNode;
 	const rawPlasticity = (root.plasticity ?? {}) as YamlNode;
-	const rawStdp = (rawPlasticity.stdp ?? {}) as YamlNode;
-	const rawDopamine = (rawPlasticity.dopamine ?? {}) as YamlNode;
-	const plasticity = {
-		dopamine: Object.fromEntries(
-			Object.entries(DEFAULT_PLASTICITY.dopamine).map(([key, fallback]) => [
-				key,
-				num(rawDopamine[key], fallback)
-			])
-		) as typeof DEFAULT_PLASTICITY.dopamine,
-		stdp: Object.fromEntries(
-			Object.entries(DEFAULT_PLASTICITY.stdp).map(([key, fallback]) => [
-				key,
-				num(rawStdp[key], fallback)
-			])
-		) as typeof DEFAULT_PLASTICITY.stdp
+	const plasticity: PlasticityConfig = {
+		params: {},
+		rule: String(rawPlasticity.rule ?? '')
 	};
+	copyParams(rawPlasticity.params, plasticity.params);
 	const reactions = Array.isArray(root.reactions)
 		? root.reactions.flatMap((raw) => {
 				if (!raw || typeof raw !== 'object' || Array.isArray(raw)) return [];
@@ -72,7 +62,7 @@ export function parseYamlConfig(text: string): ParseResult {
 				];
 			})
 		: [];
-	setConfigSections(plasticity, reactions);
+	setConfigSections(typeof root.seed === 'number' ? root.seed : undefined, plasticity, reactions);
 
 	const neuronTypes: Record<string, NeuronTypeParams> = {};
 	if (root.neuron_types && typeof root.neuron_types === 'object') {

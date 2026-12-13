@@ -10,16 +10,18 @@ import type {
 	NeuronsData,
 	OutputData,
 	ParamValidationError,
+	PlasticityConfig,
 	ReactionEntry,
 	StrategyDef
 } from './types';
 
 import { DEFAULT_RULE_KIND, DEFAULT_WEIGHT_KIND, ruleDef, weightDef } from './connections';
-import { validateParamList } from './params';
-import { reactions } from './settings.svelte';
+import { validateParamList, validateParamValue } from './params';
+import { network, plasticity, reactions, SEED_PARAM } from './settings.svelte';
 import {
 	inputStrategyDef,
 	outputStrategyDef,
+	plasticityRuleDef,
 	reactionStrategyDef,
 	strategiesState
 } from './strategies.svelte';
@@ -102,6 +104,13 @@ export function validateConfig(
 		}
 	}
 
+	const seedError = validateParamValue(SEED_PARAM, network.seed);
+	if (seedError) issues.push({ level: 'error', message: seedError });
+
+	for (const err of validatePlasticity(plasticity)) {
+		issues.push({ level: 'error', message: `Plasticity: ${err.message}` });
+	}
+
 	for (const reaction of reactions) {
 		for (const err of validateReaction(reaction)) {
 			issues.push({
@@ -160,6 +169,16 @@ export function validateOutputData(data: Partial<OutputData>): ParamValidationEr
 		data.outputType,
 		outputStrategyDef,
 		data as Record<string, unknown>
+	);
+}
+
+export function validatePlasticity(config: PlasticityConfig): ParamValidationError[] {
+	return validateStrategyNode(
+		'rule',
+		'Plasticity rule',
+		config.rule,
+		plasticityRuleDef,
+		config.params as Record<string, unknown>
 	);
 }
 

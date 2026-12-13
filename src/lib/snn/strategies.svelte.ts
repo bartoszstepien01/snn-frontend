@@ -8,6 +8,7 @@ export const strategiesState = $state<{
 	loaded: boolean;
 	loading: boolean;
 	outputs: Record<string, StrategyDef>;
+	plasticityRules: Record<string, StrategyDef>;
 	reactions: Record<string, StrategyDef>;
 }>({
 	error: null,
@@ -15,6 +16,7 @@ export const strategiesState = $state<{
 	loaded: false,
 	loading: false,
 	outputs: {},
+	plasticityRules: {},
 	reactions: {}
 });
 
@@ -44,6 +46,10 @@ export function listOutputStrategies(): StrategyDef[] {
 	return Object.values(strategiesState.outputs);
 }
 
+export function listPlasticityRules(): StrategyDef[] {
+	return Object.values(strategiesState.plasticityRules);
+}
+
 export function listReactionStrategies(): StrategyDef[] {
 	return Object.values(strategiesState.reactions);
 }
@@ -59,6 +65,7 @@ export async function loadStrategies(force = false): Promise<void> {
 		.then((res) => {
 			strategiesState.inputs = mapStrategies(res.inputs);
 			strategiesState.outputs = mapStrategies(res.outputs);
+			strategiesState.plasticityRules = mapStrategies(res.plasticityRules);
 			strategiesState.reactions = mapStrategies(res.reactions);
 			strategiesState.loaded = true;
 			strategiesState.error = null;
@@ -80,6 +87,10 @@ export function outputStrategyDef(id: string | undefined): StrategyDef | undefin
 	return id ? strategiesState.outputs[id] : undefined;
 }
 
+export function plasticityRuleDef(id: string | undefined): StrategyDef | undefined {
+	return id ? strategiesState.plasticityRules[id] : undefined;
+}
+
 export function reactionStrategyDef(id: string | undefined): StrategyDef | undefined {
 	return id ? strategiesState.reactions[id] : undefined;
 }
@@ -98,7 +109,8 @@ function mapStrategies(record: Record<string, StrategySchema>): Record<string, S
 				label: param.name || param.key,
 				range: param.range,
 				required: param.required,
-				type: param.type
+				step: param.type === 'INTEGER' ? 1 : undefined,
+				type: param.type === 'INTEGER' ? 'NUMBER' : param.type
 			}))
 		};
 	}

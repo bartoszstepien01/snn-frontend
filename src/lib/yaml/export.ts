@@ -12,7 +12,7 @@ import { defaultConnectionData, normalizeWeight } from '$lib/graph/defaults';
 import { dotPathOf, isGroupNode, nameOf } from '$lib/graph/tree';
 import { DEFAULT_RULE_KIND, ruleDef } from '$lib/snn/connections';
 import { collectSetParams } from '$lib/snn/params';
-import { plasticity, reactions } from '$lib/snn/settings.svelte';
+import { network, plasticity, reactions } from '$lib/snn/settings.svelte';
 import {
 	defaultInputType,
 	defaultOutputType,
@@ -43,14 +43,15 @@ export function buildSnnConfig(
 		neuron_types: neuronTypes,
 		outputs: buildOutputs(nodes, edges),
 		plasticity: {
-			dopamine: { ...plasticity.dopamine },
-			stdp: { ...plasticity.stdp }
+			params: { ...plasticity.params },
+			rule: plasticity.rule
 		},
 		reactions: reactions.map((reaction) => ({
 			name: reaction.name,
 			params: { ...reaction.params },
 			reaction_type: reaction.reaction_type
-		}))
+		})),
+		seed: network.seed
 	};
 }
 

@@ -1,15 +1,26 @@
-import type { NeuronTypeParams, PlasticityConfig, ReactionEntry } from './types';
+import type { NeuronTypeParams, ParamFieldDef, PlasticityConfig, ReactionEntry } from './types';
+
+export const SEED_PARAM: ParamFieldDef = {
+	description: 'Seed for random connections and random weights.',
+	key: 'seed',
+	label: 'Seed',
+	step: 1,
+	type: 'NUMBER'
+};
 
 export const DEFAULT_PLASTICITY: PlasticityConfig = {
-	dopamine: { initial_baseline: -0.0004, tau_baseline_ms: 7000, tau_ms: 50 },
-	stdp: {
+	params: {
 		a_minus: 0.15,
 		a_plus: 0.1,
+		initial_baseline: -0.0004,
 		max_weight: 50,
+		tau_baseline_ms: 7000,
+		tau_dopamine_ms: 50,
 		tau_eligibility_ms: 476,
 		tau_minus_ms: 20,
 		tau_plus_ms: 20
-	}
+	},
+	rule: 'RPE_DA_STDP'
 };
 
 /**
@@ -21,6 +32,7 @@ export const neuronTypes: Record<string, NeuronTypeParams> = $state({
 	RS: { a: 0.02, b: 0.2, c: -65.0, d: 8.0, u0: -14.0, v0: -70.0 }
 });
 
+export const network = $state<{ seed: number | undefined }>({ seed: undefined });
 export const plasticity = $state<PlasticityConfig>(structuredClone(DEFAULT_PLASTICITY));
 export const reactions = $state<ReactionEntry[]>([]);
 
@@ -39,11 +51,13 @@ export function removeNeuronType(name: string): void {
 }
 
 export function setConfigSections(
+	nextSeed: number | undefined,
 	nextPlasticity: PlasticityConfig,
 	nextReactions: ReactionEntry[]
 ): void {
-	Object.assign(plasticity.stdp, nextPlasticity.stdp);
-	Object.assign(plasticity.dopamine, nextPlasticity.dopamine);
+	network.seed = nextSeed;
+	plasticity.rule = nextPlasticity.rule;
+	plasticity.params = nextPlasticity.params;
 	reactions.splice(0, reactions.length, ...nextReactions);
 }
 

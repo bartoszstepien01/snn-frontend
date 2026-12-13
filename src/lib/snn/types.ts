@@ -77,15 +77,8 @@ export type ParamValue = boolean | number | string;
 export type ParamValueType = 'BOOLEAN' | 'ENUM' | 'NUMBER';
 
 export type PlasticityConfig = {
-	dopamine: { initial_baseline: number; tau_baseline_ms: number; tau_ms: number };
-	stdp: {
-		a_minus: number;
-		a_plus: number;
-		max_weight: number;
-		tau_eligibility_ms: number;
-		tau_minus_ms: number;
-		tau_plus_ms: number;
-	};
+	params: Record<string, ParamValue>;
+	rule: string;
 };
 
 export type ReactionEntry = {

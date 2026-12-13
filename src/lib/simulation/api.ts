@@ -33,7 +33,7 @@ export interface SimulationState {
 
 export interface SnnDiagnosticState {
 	averageWeight: number;
-	dopamineBaseLevel: number;
+	dopamineBaseline: number;
 	dopamineLevel: number;
 	maxWeight: number;
 	meanFiringRateHz: number;
@@ -51,6 +51,7 @@ export interface SpikeSample {
 export interface StrategiesResponse {
 	inputs: Record<string, StrategySchema>;
 	outputs: Record<string, StrategySchema>;
+	plasticityRules: Record<string, StrategySchema>;
 	reactions: Record<string, StrategySchema>;
 }
 
@@ -67,7 +68,7 @@ export interface StrategyParamSchema {
 		minInclusive?: boolean;
 	};
 	required: boolean;
-	type: 'BOOLEAN' | 'ENUM' | 'NUMBER';
+	type: 'BOOLEAN' | 'ENUM' | 'INTEGER' | 'NUMBER';
 }
 
 export interface StrategySchema {

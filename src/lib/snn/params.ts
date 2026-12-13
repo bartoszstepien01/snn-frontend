@@ -22,6 +22,11 @@ export function collectSetParams(
 	return result;
 }
 
+export function enumOption(param: ParamFieldDef, value: unknown): string | undefined {
+	if (typeof value !== 'string') return undefined;
+	return param.enumValues?.find((option) => option.toLowerCase() === value.toLowerCase());
+}
+
 export function paramDefaults(params: ParamFieldDef[]): Record<string, ParamValue> {
 	const out: Record<string, ParamValue> = {};
 	for (const param of params) {
@@ -79,7 +84,7 @@ export function validateParamValue(param: ParamFieldDef, value: unknown): null |
 		if (typeof value !== 'string') {
 			return `${param.label} must be a valid option.`;
 		}
-		if (param.enumValues && param.enumValues.length > 0 && !param.enumValues.includes(value)) {
+		if (param.enumValues && param.enumValues.length > 0 && !enumOption(param, value)) {
 			return `${param.label} must be one of: ${param.enumValues.join(', ')}.`;
 		}
 		return null;

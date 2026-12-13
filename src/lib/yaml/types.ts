@@ -14,6 +14,7 @@ export type SnnConfig = {
 	outputs: YamlOutput[];
 	plasticity: PlasticityConfig;
 	reactions?: YamlReaction[];
+	seed?: number;
 };
 
 export type YamlConnection = {

@@ -4,14 +4,16 @@
 	import * as Field from '$lib/components/ui/field/index';
 	import { Input } from '$lib/components/ui/input/index';
 	import * as Select from '$lib/components/ui/select/index';
-	import { validateParamValue } from '$lib/snn/params';
+	import { enumOption, validateParamValue } from '$lib/snn/params';
 
 	let {
+		columns = 2,
 		defs,
 		idPrefix,
 		onchange,
 		values
 	}: {
+		columns?: 1 | 2;
 		defs: ParamFieldDef[];
 		idPrefix: string;
 		onchange: (param: ParamFieldDef, value: ParamValue | undefined) => void;
@@ -66,7 +68,7 @@
 	}
 </script>
 
-<div class="grid grid-cols-2 gap-4">
+<div class={['grid gap-4', columns === 2 && 'grid-cols-2']}>
 	{#each defs as param (param.key)}
 		{@const error = errorFor(param)}
 		{#if param.type === 'BOOLEAN'}
@@ -91,8 +93,7 @@
 		{:else if param.type === 'ENUM'}
 			{@const enumOptions = param.enumValues ?? []}
 			{@const enumItems = enumOptions.map((option) => ({ label: option, value: option }))}
-			{@const currentValue =
-				typeof values[param.key] === 'string' ? (values[param.key] as string) : ''}
+			{@const currentValue = enumOption(param, values[param.key]) ?? ''}
 			<Field.Field data-invalid={Boolean(error)}>
 				<Field.Label for={`${idPrefix}-param-${param.key}`}>
 					{param.label}
@@ -102,7 +103,7 @@
 					disabled={enumOptions.length === 0}
 					items={enumItems}
 					onValueChange={(val) => {
-						if (val) onchange(param, val);
+						if (val) onchange(param, val.toLowerCase());
 					}}
 					type="single"
 					value={currentValue}
