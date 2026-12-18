@@ -7,6 +7,7 @@
 	import { saveState } from '$lib/config/save.svelte';
 	import { SvelteFlowProvider } from '@xyflow/svelte';
 	import { ModeWatcher } from 'mode-watcher';
+	import { untrack } from 'svelte';
 
 	import favicon from '#lib/assets/favicon.svg';
 
@@ -16,10 +17,14 @@
 
 	const showHeader = $derived(page.url.pathname !== '/start');
 
-	// A save error only belongs to the page where it happened.
+	// A save error only belongs to the page where it is shown (or its error redirect).
 	$effect(() => {
-		void page.url.pathname;
-		saveState.clearError();
+		const pathname = page.url.pathname;
+		untrack(() => {
+			if (saveState.error && saveState.errorPath && pathname !== saveState.errorPath) {
+				saveState.clearError();
+			}
+		});
 	});
 </script>
 

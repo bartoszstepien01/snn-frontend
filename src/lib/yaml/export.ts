@@ -79,7 +79,7 @@ function buildConnections(nodes: Node[], edges: Edge[]): YamlConnection[] {
 		.map((e) => {
 			const source = nodes.find((n) => n.id === e.source);
 			const target = nodes.find((n) => n.id === e.target);
-			const data = e.data as ConnectionData;
+			const data = (e.data ?? {}) as Partial<ConnectionData>;
 			const fallback = defaultConnectionData();
 			const rule = data.rule ?? fallback.rule;
 			const ruleKind = rule.kind ?? DEFAULT_RULE_KIND;
@@ -140,54 +140,46 @@ function buildGroups(nodes: Node[]): YamlGroup[] {
 function buildInputs(nodes: Node[], edges: Edge[]): YamlInput[] {
 	return nodes
 		.filter((n) => n.type === 'inputNode')
-		.flatMap((n) => {
+		.map((n) => {
 			const edge = edges.find(
 				(e) =>
 					e.source === n.id && isGroupNode(nodes.find((t) => t.id === e.target) ?? ({} as Node))
 			);
-			if (!edge) return [];
-			const target = nodes.find((t) => t.id === edge.target);
-			if (!target) return [];
+			const target = edge ? nodes.find((t) => t.id === edge.target) : undefined;
 			const data = n.data as InputData;
 			const inputType = data.inputType ?? defaultInputType();
 			const def = inputStrategyDef(inputType);
 			const params = def ? collectSetParams(def.params, data as Record<string, unknown>) : {};
-			return [
-				{
-					input_type: inputType,
-					name: data.name,
-					params,
-					target_group: dotPathOf(target, nodes),
-					target_type: data.targetType ?? 'all'
-				} satisfies YamlInput
-			];
+			return {
+				input_type: inputType,
+				name: data.name ?? '',
+				params,
+				target_group: target ? dotPathOf(target, nodes) : '',
+				target_type: data.targetType ?? 'all'
+			} satisfies YamlInput;
 		});
 }
 
 function buildOutputs(nodes: Node[], edges: Edge[]): YamlOutput[] {
 	return nodes
 		.filter((n) => n.type === 'outputNode')
-		.flatMap((n) => {
+		.map((n) => {
 			const edge = edges.find(
 				(e) =>
 					e.target === n.id && isGroupNode(nodes.find((s) => s.id === e.source) ?? ({} as Node))
 			);
-			if (!edge) return [];
-			const source = nodes.find((s) => s.id === edge.source);
-			if (!source) return [];
+			const source = edge ? nodes.find((s) => s.id === edge.source) : undefined;
 			const data = n.data as OutputData;
 			const outputType = data.outputType ?? defaultOutputType();
 			const def = outputStrategyDef(outputType);
 			const params = def ? collectSetParams(def.params, data as Record<string, unknown>) : {};
-			return [
-				{
-					name: data.name,
-					output_type: outputType,
-					params,
-					source_group: dotPathOf(source, nodes),
-					source_type: data.sourceType ?? 'all'
-				} satisfies YamlOutput
-			];
+			return {
+				name: data.name ?? '',
+				output_type: outputType,
+				params,
+				source_group: source ? dotPathOf(source, nodes) : '',
+				source_type: data.sourceType ?? 'all'
+			} satisfies YamlOutput;
 		});
 }
 

@@ -127,6 +127,10 @@ class GraphStore {
 		this.nodes = [...this.nodes.map((n) => (n.selected ? { ...n, selected: false } : n)), newNode];
 	}
 
+	canGroupSelectedNodes(): boolean {
+		return this.groupSelectionError() === null;
+	}
+
 	cascadeDeleteType(name: string) {
 		removeNeuronType(name);
 		this.nodes = this.nodes.map((n) => {
@@ -237,19 +241,11 @@ class GraphStore {
 		label = 'New group'
 	): { id: string; ok: true } | { ok: false; reason: string } {
 		const selectedNodes = this.nodes.filter((n) => n.selected);
-		if (selectedNodes.length < 2) return { ok: false, reason: 'Select at least two nodes.' };
-
-		const type = selectedNodes[0].type;
-		if (type !== 'neuronGroup' && type !== 'neuronGroupParent')
-			return { ok: false, reason: 'Only neuron groups can be grouped.' };
-		if (!selectedNodes.every((n) => n.type === type))
-			return { ok: false, reason: 'Selected nodes must all be of the same type.' };
-
-		const parentId = selectedNodes[0].parentId;
-		if (!selectedNodes.every((n) => n.parentId === parentId))
-			return { ok: false, reason: 'Selected nodes must share the same parent.' };
+		const error = this.groupSelectionError(selectedNodes);
+		if (error) return { ok: false, reason: error };
 
 		const selectedIds = new Set(selectedNodes.map((n) => n.id));
+		const parentId = selectedNodes[0].parentId;
 
 		let maxX = -Infinity,
 			maxY = -Infinity,
@@ -329,6 +325,19 @@ class GraphStore {
 	nodeById(id: string): Node | undefined {
 		return this.nodes.find((n) => n.id === id);
 	}
+
+	onBeforeConnect = (connection: Connection): Connection | Edge => {
+		const sourceNode = this.nodeById(connection.source);
+		const targetNode = this.nodeById(connection.target);
+		const isNeuronConnection =
+			sourceNode && targetNode && isGroupNode(sourceNode) && isGroupNode(targetNode);
+		return {
+			...connection,
+			...(isNeuronConnection ? { data: defaultConnectionData() } : {}),
+			id: `${isNeuronConnection ? 'connection' : 'edge'}-${crypto.randomUUID()}`,
+			type: 'default'
+		};
+	};
 
 	patchEdgeData(id: string, patch: Record<string, unknown>) {
 		this.edges = this.edges.map((e) =>
@@ -455,6 +464,22 @@ class GraphStore {
 			);
 
 		this.edges = this.edges.filter((e) => e.source !== id && e.target !== id);
+	}
+
+	private groupSelectionError(selectedNodes = this.nodes.filter((n) => n.selected)): null | string {
+		if (selectedNodes.length < 2) return 'Select at least two nodes.';
+
+		const type = selectedNodes[0].type;
+		if (type !== 'neuronGroup' && type !== 'neuronGroupParent')
+			return 'Only neuron groups can be grouped.';
+		if (!selectedNodes.every((n) => n.type === type))
+			return 'Selected nodes must all be of the same type.';
+
+		const parentId = selectedNodes[0].parentId;
+		if (!selectedNodes.every((n) => n.parentId === parentId))
+			return 'Selected nodes must share the same parent.';
+
+		return null;
 	}
 }
 

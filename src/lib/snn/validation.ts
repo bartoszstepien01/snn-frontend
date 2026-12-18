@@ -16,6 +16,7 @@ import type {
 } from './types';
 
 import { DEFAULT_RULE_KIND, DEFAULT_WEIGHT_KIND, ruleDef, weightDef } from './connections';
+import { validateNodeName } from './names';
 import { validateParamList, validateParamValue } from './params';
 import { network, plasticity, reactions, SEED_PARAM } from './settings.svelte';
 import {
@@ -47,7 +48,12 @@ export function validateConfig(
 
 	for (const group of groupNodes) {
 		const data = group.data as GroupData & NeuronsData;
-		if (!data.name) issues.push({ level: 'error', message: `Group node ${group.id} has no name.` });
+		for (const err of validateGroupData(data)) {
+			issues.push({
+				level: 'error',
+				message: `Group "${nameOf(group) || group.id}": ${err.message}`
+			});
+		}
 	}
 	for (const name of new Set(duplicateNames)) {
 		issues.push({
@@ -59,7 +65,6 @@ export function validateConfig(
 	for (const n of nodes) {
 		const data = n.data as InputData & OutputData;
 		if (n.type === 'inputNode') {
-			if (!data.name) issues.push({ level: 'error', message: `Input node ${n.id} has no name.` });
 			for (const err of validateInputData(data)) {
 				issues.push({ level: 'error', message: `Input "${nameOf(n) || n.id}": ${err.message}` });
 			}
@@ -75,7 +80,6 @@ export function validateConfig(
 			}
 		}
 		if (n.type === 'outputNode') {
-			if (!data.name) issues.push({ level: 'error', message: `Output node ${n.id} has no name.` });
 			for (const err of validateOutputData(data)) {
 				issues.push({ level: 'error', message: `Output "${nameOf(n) || n.id}": ${err.message}` });
 			}
@@ -152,24 +156,37 @@ export function validateConnectionData(data: Partial<ConnectionData>): ParamVali
 	];
 }
 
+export function validateGroupData(data: Partial<GroupData>): ParamValidationError[] {
+	const nameError = validateNodeName(data.name);
+	return nameError ? [{ key: 'name', message: nameError }] : [];
+}
+
 export function validateInputData(data: Partial<InputData>): ParamValidationError[] {
-	return validateStrategyNode(
-		'inputType',
-		'Input type',
-		data.inputType,
-		inputStrategyDef,
-		data as Record<string, unknown>
-	);
+	const nameError = validateNodeName(data.name);
+	return [
+		...(nameError ? [{ key: 'name', message: nameError }] : []),
+		...validateStrategyNode(
+			'inputType',
+			'Input type',
+			data.inputType,
+			inputStrategyDef,
+			data as Record<string, unknown>
+		)
+	];
 }
 
 export function validateOutputData(data: Partial<OutputData>): ParamValidationError[] {
-	return validateStrategyNode(
-		'outputType',
-		'Output type',
-		data.outputType,
-		outputStrategyDef,
-		data as Record<string, unknown>
-	);
+	const nameError = validateNodeName(data.name);
+	return [
+		...(nameError ? [{ key: 'name', message: nameError }] : []),
+		...validateStrategyNode(
+			'outputType',
+			'Output type',
+			data.outputType,
+			outputStrategyDef,
+			data as Record<string, unknown>
+		)
+	];
 }
 
 export function validatePlasticity(config: PlasticityConfig): ParamValidationError[] {

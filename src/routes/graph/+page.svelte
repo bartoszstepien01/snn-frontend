@@ -1,7 +1,6 @@
 <script lang="ts">
 	import * as DropdownMenu from '$lib/components/ui/dropdown-menu';
 	import * as Resizable from '$lib/components/ui/resizable/index.js';
-	import { defaultConnectionData } from '$lib/graph/defaults';
 	import { graph } from '$lib/graph/graph-store.svelte';
 	import { isGroupNode } from '$lib/graph/tree';
 	import { loadStrategies, strategiesState } from '$lib/snn/strategies.svelte';
@@ -17,7 +16,6 @@
 		Background,
 		BackgroundVariant,
 		Controls,
-		type DefaultEdgeOptions,
 		MiniMap,
 		SvelteFlow,
 		useSvelteFlow
@@ -53,10 +51,6 @@
 		output: OutputProperties
 	} as const;
 
-	const defaultEdgeOptions: DefaultEdgeOptions = {
-		data: defaultConnectionData()
-	};
-
 	const { screenToFlowPosition } = useSvelteFlow();
 
 	onMount(() => {
@@ -74,6 +68,7 @@
 
 	let menuPosition = $state({ x: 0, y: 0 });
 	let menuOpen = $state(false);
+	let menuId = $state(0);
 
 	const anchor = {
 		getBoundingClientRect: () =>
@@ -81,6 +76,8 @@
 	};
 
 	type MenuEvent = { clientX: number; clientY: number; preventDefault(): void };
+
+	const canGroupSelection = $derived(menuOpen && graph.canGroupSelectedNodes());
 
 	function addNode(
 		type: 'inputNode' | 'neuronGroup' | 'outputNode',
@@ -90,9 +87,15 @@
 		graph.addNode(type, screenToFlowPosition({ x: clientX, y: clientY }));
 	}
 
+	function handleGroupSelected() {
+		const res = graph.groupSelectedNodes();
+		if (!res.ok) toast.error(res.reason);
+	}
+
 	function openContextMenu(event: MenuEvent) {
 		event.preventDefault();
 		menuPosition = { x: event.clientX, y: event.clientY };
+		menuId += 1;
 		menuOpen = true;
 	}
 
@@ -146,10 +149,10 @@
 			<Resizable.Pane defaultSize={75}>
 				<SvelteFlow
 					colorMode={mode.current}
-					{defaultEdgeOptions}
 					fitView
 					isValidConnection={graph.isValidConnection}
 					{nodeTypes}
+					onbeforeconnect={graph.onBeforeConnect}
 					onedgecontextmenu={({ edge, event }) => openEdgeMenu(edge.id, event)}
 					onnodecontextmenu={({ event, node }) =>
 						node.parentId && isGroupNode(node)
@@ -189,80 +192,117 @@
 	</div>
 </div>
 
-<DropdownMenu.Root bind:open={menuOpen}>
-	<DropdownMenu.Content class="z-50 w-56" avoidCollisions={false} customAnchor={anchor}>
-		{#if target.type === 'edge'}
-			{@const edgeId = target.id}
-			<DropdownMenu.Item
-				onSelect={() => (graph.edges = graph.edges.filter((e) => e.id !== edgeId))}
-				variant="destructive"
-			>
-				<TrashIcon />
-				Delete connection
-			</DropdownMenu.Item>
-		{:else if target.type === 'group-child'}
-			{@const childId = target.childId}
-			{@const parentId = target.parentId}
-			<DropdownMenu.Item onSelect={() => graph.removeChildFromGroup(childId, parentId)}>
-				<UngroupIcon />
-				Remove from group
-			</DropdownMenu.Item>
-			<DropdownMenu.Separator />
-			<DropdownMenu.Item onSelect={() => graph.deleteNode(childId)} variant="destructive">
-				<TrashIcon />
-				Delete node
-			</DropdownMenu.Item>
-		{:else if target.type === 'node'}
-			{@const nodeId = target.id}
-			{@const node = graph.nodeById(nodeId)}
-			{#if node && isGroupNode(node)}
-				<DropdownMenu.Item onSelect={() => graph.ungroupNode(nodeId)}>
-					<UngroupIcon />
-					Ungroup (release children)
-				</DropdownMenu.Item>
-				<DropdownMenu.Separator />
+{#key menuId}
+	<DropdownMenu.Root bind:open={menuOpen}>
+		<DropdownMenu.Content
+			class="z-50 w-56"
+			avoidCollisions={false}
+			customAnchor={anchor}
+			oncontextmenu={(e) => e.preventDefault()}
+			preventScroll={false}
+		>
+			{#if target.type === 'edge'}
+				{@const edgeId = target.id}
 				<DropdownMenu.Item
-					onSelect={() => graph.deleteNodeWithChildren(nodeId)}
+					onSelect={() => (graph.edges = graph.edges.filter((e) => e.id !== edgeId))}
 					variant="destructive"
 				>
 					<TrashIcon />
-					Delete group with children
+					Delete connection
 				</DropdownMenu.Item>
+			{:else if target.type === 'group-child'}
+				{@const childId = target.childId}
+				{@const parentId = target.parentId}
+				{@const node = graph.nodeById(childId)}
+				{#if canGroupSelection}
+					<DropdownMenu.Item onSelect={handleGroupSelected}>
+						<Component />
+						Group selected nodes
+					</DropdownMenu.Item>
+					<DropdownMenu.Separator />
+				{/if}
+				<DropdownMenu.Item onSelect={() => graph.removeChildFromGroup(childId, parentId)}>
+					<UngroupIcon />
+					Remove from group
+				</DropdownMenu.Item>
+				{#if node?.type === 'neuronGroupParent'}
+					<DropdownMenu.Item onSelect={() => graph.ungroupNode(childId)}>
+						<UngroupIcon />
+						Ungroup (release children)
+					</DropdownMenu.Item>
+					<DropdownMenu.Separator />
+					<DropdownMenu.Item
+						onSelect={() => graph.deleteNodeWithChildren(childId)}
+						variant="destructive"
+					>
+						<TrashIcon />
+						Delete group with children
+					</DropdownMenu.Item>
+				{:else}
+					<DropdownMenu.Separator />
+					<DropdownMenu.Item onSelect={() => graph.deleteNode(childId)} variant="destructive">
+						<TrashIcon />
+						Delete node
+					</DropdownMenu.Item>
+				{/if}
+			{:else if target.type === 'node'}
+				{@const nodeId = target.id}
+				{@const node = graph.nodeById(nodeId)}
+				{#if canGroupSelection}
+					<DropdownMenu.Item onSelect={handleGroupSelected}>
+						<Component />
+						Group selected nodes
+					</DropdownMenu.Item>
+					<DropdownMenu.Separator />
+				{/if}
+				{#if node?.type === 'neuronGroupParent'}
+					<DropdownMenu.Item onSelect={() => graph.ungroupNode(nodeId)}>
+						<UngroupIcon />
+						Ungroup (release children)
+					</DropdownMenu.Item>
+					<DropdownMenu.Separator />
+					<DropdownMenu.Item
+						onSelect={() => graph.deleteNodeWithChildren(nodeId)}
+						variant="destructive"
+					>
+						<TrashIcon />
+						Delete group with children
+					</DropdownMenu.Item>
+				{:else}
+					<DropdownMenu.Item onSelect={() => graph.deleteNode(nodeId)} variant="destructive">
+						<TrashIcon />
+						Delete node
+					</DropdownMenu.Item>
+				{/if}
 			{:else}
-				<DropdownMenu.Item onSelect={() => graph.deleteNode(nodeId)} variant="destructive">
-					<TrashIcon />
-					Delete node
-				</DropdownMenu.Item>
+				<DropdownMenu.Group>
+					<DropdownMenu.Label>Add</DropdownMenu.Label>
+					<DropdownMenu.Item
+						onSelect={() => addNode('neuronGroup', menuPosition.x, menuPosition.y)}
+					>
+						<BrainCircuit />
+						Neurons
+					</DropdownMenu.Item>
+					<DropdownMenu.Item onSelect={() => addNode('inputNode', menuPosition.x, menuPosition.y)}>
+						<Eye />
+						Input
+					</DropdownMenu.Item>
+					<DropdownMenu.Item onSelect={() => addNode('outputNode', menuPosition.x, menuPosition.y)}>
+						<Cog />
+						Output
+					</DropdownMenu.Item>
+				</DropdownMenu.Group>
+				{#if canGroupSelection}
+					<DropdownMenu.Separator />
+					<DropdownMenu.Group>
+						<DropdownMenu.Label>Group</DropdownMenu.Label>
+						<DropdownMenu.Item onSelect={handleGroupSelected}>
+							<Component />
+							Group selected nodes
+						</DropdownMenu.Item>
+					</DropdownMenu.Group>
+				{/if}
 			{/if}
-		{:else}
-			<DropdownMenu.Group>
-				<DropdownMenu.Label>Add</DropdownMenu.Label>
-				<DropdownMenu.Item onSelect={() => addNode('neuronGroup', menuPosition.x, menuPosition.y)}>
-					<BrainCircuit />
-					Neurons
-				</DropdownMenu.Item>
-				<DropdownMenu.Item onSelect={() => addNode('inputNode', menuPosition.x, menuPosition.y)}>
-					<Eye />
-					Input
-				</DropdownMenu.Item>
-				<DropdownMenu.Item onSelect={() => addNode('outputNode', menuPosition.x, menuPosition.y)}>
-					<Cog />
-					Output
-				</DropdownMenu.Item>
-			</DropdownMenu.Group>
-			<DropdownMenu.Separator />
-			<DropdownMenu.Group>
-				<DropdownMenu.Label>Group</DropdownMenu.Label>
-				<DropdownMenu.Item
-					onSelect={() => {
-						const res = graph.groupSelectedNodes();
-						if (!res.ok) toast.error(res.reason);
-					}}
-				>
-					<Component />
-					Group selected nodes
-				</DropdownMenu.Item>
-			</DropdownMenu.Group>
-		{/if}
-	</DropdownMenu.Content>
-</DropdownMenu.Root>
+		</DropdownMenu.Content>
+	</DropdownMenu.Root>
+{/key}

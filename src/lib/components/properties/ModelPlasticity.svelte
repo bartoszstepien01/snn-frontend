@@ -42,10 +42,16 @@
 	}
 
 	function switchRule(nextRule: string) {
-		const keys = new Set(plasticityRuleDef(nextRule)?.params.map((param) => param.key));
-		plasticity.params = Object.fromEntries(
+		const def = plasticityRuleDef(nextRule);
+		if (!def) {
+			plasticity.rule = nextRule;
+			return;
+		}
+		const keys = new Set(def.params.map((param) => param.key));
+		const kept = Object.fromEntries(
 			Object.entries(plasticity.params).filter(([key]) => keys.has(key))
 		);
+		plasticity.params = { ...paramDefaults(def.params), ...kept };
 		plasticity.rule = nextRule;
 	}
 

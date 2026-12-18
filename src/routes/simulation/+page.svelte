@@ -281,6 +281,7 @@
 						<DopamineChart
 							dopamineBaseLevel={latestState?.snnDiagnostics?.dopamineBaseline ?? 0}
 							dopamineLevel={latestState?.snnDiagnostics?.dopamineLevel ?? 0}
+							simulationTimeMs={latestState?.simulationTimeMs ?? 0}
 						/>
 					</div>
 

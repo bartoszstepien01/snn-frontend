@@ -9,6 +9,7 @@ import type {
 import type { Edge, Node } from '@xyflow/svelte';
 
 import { defaultConnectionData } from '$lib/graph/defaults';
+import { layoutGraph } from '$lib/graph/auto-layout';
 import { RULE_KIND_DEFS } from '$lib/snn/connections';
 import { setConfigSections, setNeuronTypes } from '$lib/snn/settings.svelte';
 import { inputStrategyDef, outputStrategyDef, strategiesState } from '$lib/snn/strategies.svelte';
@@ -217,7 +218,8 @@ export function parseYamlConfig(text: string): ParseResult {
 		}
 	});
 
-	return { edges, nodes, ok: true };
+	const layout = layoutGraph(nodes, edges);
+	return { ...layout, ok: true };
 }
 
 function copyParams(rawParams: unknown, target: Record<string, unknown>): void {

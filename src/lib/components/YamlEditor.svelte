@@ -6,11 +6,12 @@
 		type CompletionContext,
 		type CompletionResult
 	} from '@codemirror/autocomplete';
+	import { defaultKeymap, indentWithTab } from '@codemirror/commands';
 	import { yaml } from '@codemirror/lang-yaml';
-	import { HighlightStyle, syntaxHighlighting } from '@codemirror/language';
-	import { type Diagnostic, forceLinting, linter, lintGutter } from '@codemirror/lint';
+	import { HighlightStyle, indentUnit, syntaxHighlighting } from '@codemirror/language';
+	import { type Diagnostic, linter, lintGutter, setDiagnostics } from '@codemirror/lint';
 	import { EditorState } from '@codemirror/state';
-	import { EditorView } from '@codemirror/view';
+	import { EditorView, keymap, lineNumbers } from '@codemirror/view';
 	import { tags } from '@lezer/highlight';
 	import { onMount } from 'svelte';
 	import { parse } from 'yaml';
@@ -31,6 +32,7 @@
 	let view: EditorView | null = null;
 	let lastEmitted = '';
 	let suppressChanges = false;
+	let lastScrolledErrors: EditorDiagnostic[] = [];
 
 	const completionKeys = [
 		'allow_autapses',
@@ -71,6 +73,43 @@
 		'weight'
 	];
 
+	function collectDiagnostics(text: string): EditorDiagnostic[] {
+		if (!text.trim()) return [];
+		try {
+			parse(text);
+		} catch (err) {
+			const pos = (err as { linePos?: { col: number; line: number }[] }).linePos?.[0];
+			const rawMessage = err instanceof Error ? err.message : 'Invalid YAML';
+			const message = rawMessage.split('\n')[0]?.trim() || rawMessage;
+			if (pos) {
+				return [{ column: pos.col, line: pos.line, message }];
+			}
+			return [{ message }];
+		}
+		return serverErrors;
+	}
+
+	function findTokenEnd(lineText: string, startCol: number): number {
+		let idx = startCol;
+		while (idx < lineText.length && !/[\s,:]/.test(lineText[idx])) {
+			idx += 1;
+		}
+		return idx > startCol ? idx : startCol + 1;
+	}
+
+	function refreshDiagnostics(editorView: EditorView, scrollToFirst = false) {
+		const doc = editorView.state.doc;
+		const errors = collectDiagnostics(doc.toString());
+		editorView.dispatch(setDiagnostics(editorView.state, toLintDiagnostics(doc, errors)));
+		if (scrollToFirst) {
+			const firstLineNum = errors.find((err) => err.line !== undefined)?.line;
+			if (firstLineNum !== undefined) {
+				const line = doc.line(Math.min(Math.max(firstLineNum, 1), doc.lines));
+				editorView.dispatch({ effects: EditorView.scrollIntoView(line.from, { y: 'center' }) });
+			}
+		}
+	}
+
 	/** Syntax colors resolve against the app theme's CSS variables. */
 	function theme() {
 		return EditorView.theme({
@@ -106,6 +145,25 @@
 		});
 	}
 
+	function toLintDiagnostics(doc: EditorState['doc'], errors: EditorDiagnostic[]): Diagnostic[] {
+		return errors.map((error): Diagnostic => {
+			if (error.line === undefined) {
+				return { from: 0, message: error.message, severity: 'error', to: doc.length };
+			}
+			const line = doc.line(Math.min(Math.max(error.line, 1), doc.lines));
+			const from = Math.min(line.from + Math.max((error.column ?? 1) - 1, 0), line.to);
+			const tokenEnd =
+				from < line.to ? line.from + findTokenEnd(line.text, from - line.from) : from;
+			const to = from < tokenEnd ? Math.min(tokenEnd, doc.length) : Math.min(from + 1, doc.length);
+			return {
+				from,
+				message: error.message,
+				severity: 'error',
+				to
+			};
+		});
+	}
+
 	function yamlCompletions(context: CompletionContext): CompletionResult | null {
 		const word = context.matchBefore(/[\w-]*/);
 		if (!word || (word.from === word.to && !context.explicit)) return null;
@@ -116,43 +174,7 @@
 	}
 
 	function yamlDiagnostics(editor: EditorView): Diagnostic[] {
-		const text = editor.state.doc.toString();
-		if (!text.trim()) return [];
-		try {
-			parse(text);
-		} catch (err) {
-			const pos = (err as { linePos?: { col: number; line: number }[] }).linePos?.[0];
-			const message = err instanceof Error ? err.message : 'Invalid YAML';
-			if (pos) {
-				const line = editor.state.doc.line(Math.min(Math.max(pos.line, 1), editor.state.doc.lines));
-				const from = Math.min(line.from + Math.max(pos.col - 1, 0), line.to);
-				return [
-					{
-						from,
-						message,
-						severity: 'error',
-						to: Math.min(from + 1, editor.state.doc.length)
-					}
-				];
-			}
-			return [{ from: 0, message, severity: 'error', to: editor.state.doc.length }];
-		}
-
-		if (serverErrors.length === 0) return [];
-		const doc = editor.state.doc;
-		return serverErrors.map((error): Diagnostic => {
-			if (error.line === undefined) {
-				return { from: 0, message: error.message, severity: 'error', to: doc.length };
-			}
-			const line = doc.line(Math.min(Math.max(error.line, 1), doc.lines));
-			const from = Math.min(line.from + Math.max((error.column ?? 1) - 1, 0), line.to);
-			return {
-				from,
-				message: error.message,
-				severity: 'error',
-				to: Math.min(from + 1, doc.length)
-			};
-		});
+		return toLintDiagnostics(editor.state.doc, collectDiagnostics(editor.state.doc.toString()));
 	}
 
 	const highlight = HighlightStyle.define([
@@ -170,9 +192,12 @@
 				doc: value,
 				extensions: [
 					yaml(),
+					indentUnit.of('  '),
+					keymap.of([...defaultKeymap, indentWithTab]),
 					theme(),
 					syntaxHighlighting(highlight),
 					autocompletion({ override: [yamlCompletions] }),
+					lineNumbers(),
 					lintGutter(),
 					linter(yamlDiagnostics, { delay: 250 }),
 					EditorView.editable.of(!readonly),
@@ -187,16 +212,25 @@
 			})
 		});
 
+		if (serverErrors.length > 0) {
+			lastScrolledErrors = serverErrors;
+			refreshDiagnostics(view, true);
+		}
+
 		return () => {
 			view?.destroy();
 			view = null;
 		};
 	});
 
-	// Re-run linting when a save attempt reports new backend errors.
+	// Refresh diagnostics when a save attempt reports or clears backend errors.
 	$effect(() => {
-		void serverErrors;
-		if (view) forceLinting(view);
+		const nextErrors = serverErrors;
+		if (!view) return;
+		const shouldScroll = nextErrors.length > 0 && nextErrors !== lastScrolledErrors;
+		if (shouldScroll) lastScrolledErrors = nextErrors;
+		if (nextErrors.length === 0) lastScrolledErrors = [];
+		refreshDiagnostics(view, shouldScroll);
 	});
 
 	// Reflect external buffer changes (formatting, reload from graph) in the editor.

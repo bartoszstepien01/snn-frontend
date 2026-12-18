@@ -45,9 +45,14 @@ class YamlEditorState {
 		const current = this.exportText();
 		if (!force && this.syncedText !== null && this.text !== this.syncedText) return;
 		if (!force && this.appliedGraphYaml === current) return;
-		this.text = current;
-		this.syncedText = current;
-		this.appliedGraphYaml = current;
+		this.showText(current);
+	}
+
+	/** Replace the editor buffer with a specific YAML snapshot (e.g. a failed save payload). */
+	showText(text: string): void {
+		this.text = text;
+		this.syncedText = text;
+		this.appliedGraphYaml = text;
 		this.error = null;
 	}
 }

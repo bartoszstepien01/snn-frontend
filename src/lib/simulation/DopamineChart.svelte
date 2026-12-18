@@ -3,10 +3,12 @@
 
 	let {
 		dopamineBaseLevel = 0,
-		dopamineLevel = 0
+		dopamineLevel = 0,
+		simulationTimeMs = 0
 	}: {
 		dopamineBaseLevel: number;
 		dopamineLevel: number;
+		simulationTimeMs?: number;
 	} = $props();
 
 	const BUFFER_SIZE = 200;
@@ -145,6 +147,7 @@
 		const val = dopamineLevel;
 		void dopamineBaseLevel;
 		void isDark;
+		void simulationTimeMs;
 		buffer.push(val);
 		if (buffer.length > BUFFER_SIZE) {
 			buffer.splice(0, buffer.length - BUFFER_SIZE);

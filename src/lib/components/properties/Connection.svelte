@@ -38,6 +38,8 @@
 	const activeWeightKind = $derived(d.weight?.kind ?? WEIGHT_KIND_DEFS[0].id);
 	const weightParams = $derived(weightDef(activeWeightKind).params);
 	const ruleParams = $derived(ruleDef(activeRuleKind).params);
+	const weightSelectItems = WEIGHT_KIND_DEFS.map((def) => ({ label: def.label, value: def.id }));
+	const ruleSelectItems = RULE_KIND_DEFS.map((def) => ({ label: def.label, value: def.id }));
 
 	function patch(next: Partial<ConnectionData>) {
 		onpatch(id, next as Record<string, unknown>);
@@ -159,6 +161,7 @@
 			<Field.Label for="weight-kind">Weight</Field.Label>
 			<Select.Root
 				name="weight-kind"
+				items={weightSelectItems}
 				onValueChange={(val) => {
 					if (val) switchWeight(val as WeightConfig['kind']);
 				}}
@@ -194,6 +197,7 @@
 			<Field.Label for="rule-kind">Topology rule</Field.Label>
 			<Select.Root
 				name="rule-kind"
+				items={ruleSelectItems}
 				onValueChange={(val) => {
 					if (val) switchRule(val as RuleKind);
 				}}

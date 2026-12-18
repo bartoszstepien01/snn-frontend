@@ -82,6 +82,16 @@ interface ConfigError {
 	message: string;
 }
 
+export class ApiError extends Error {
+	readonly status: number;
+
+	constructor(message: string, status: number) {
+		super(message);
+		this.name = 'ApiError';
+		this.status = status;
+	}
+}
+
 export async function fetchStrategies(): Promise<StrategiesResponse> {
 	const response = await fetch(`${BASE_URL}/config/strategies`);
 	if (!response.ok) {
@@ -127,7 +137,10 @@ export async function saveConfig(name: string, yaml: string, overwrite: boolean)
 			response.status === 409
 				? `A config named "${name}" already exists. Open it instead of creating a new one.`
 				: errorDetail(detail);
-		throw new Error(message || `Could not save config (HTTP ${response.status}).`);
+		throw new ApiError(
+			message || `Could not save config (HTTP ${response.status}).`,
+			response.status
+		);
 	}
 }
 
@@ -173,11 +186,12 @@ function errorDetail(body: string): string {
 	try {
 		const json = JSON.parse(trimmed) as Record<string, unknown>;
 		const errors = Array.isArray(json.errors) ? (json.errors as ConfigError[]) : [];
-		const lines = errors.map((error) =>
-			error.line === null
-				? error.message
-				: `Line ${error.line}, column ${error.column}: ${error.message}`
-		);
+		const lines = errors.map((error) => {
+			if (error.line === null || error.line === undefined) return error.message;
+			return error.column === null || error.column === undefined
+				? `Line ${error.line}: ${error.message}`
+				: `Line ${error.line}, column ${error.column}: ${error.message}`;
+		});
 		for (const key of ['message', 'detail']) {
 			const value = json[key];
 			if (typeof value === 'string' && value.trim()) return [value.trim(), ...lines].join('\n');

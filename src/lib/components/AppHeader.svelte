@@ -35,7 +35,8 @@
 			await saveState.save(yamlEditor.text, { exit });
 			return;
 		}
-		await saveState.save(yamlEditor.exportText(), { exit });
+		const redirectToTextOnError = pathname === '/graph' || pathname === '/';
+		await saveState.save(yamlEditor.exportText(), { exit, redirectToTextOnError });
 	}
 
 	function isActive(href: string): boolean {
